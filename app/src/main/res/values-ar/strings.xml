@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">يادي خوا</string>
+    <string name="fgs_channel_name">يادي خوا — خدمة الأذكار</string>
+    <string name="fgs_channel_desc">إشعار صامت لاستمرار التذكير بالأذكار</string>
+</resources>

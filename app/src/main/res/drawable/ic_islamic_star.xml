@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+    <!-- Two overlapping rotated squares forming an 8-point Islamic Rub el Hizb star -->
+    <path
+        android:fillColor="#B86B43"
+        android:pathData="M7,7 L29,7 L29,29 L7,29 Z" />
+    <path
+        android:fillColor="#B86B43"
+        android:pathData="M18,2.44 L33.56,18 L18,33.56 L2.44,18 Z" />
+    <path
+        android:fillColor="#FBF8F3"
+        android:fillAlpha="0.16"
+        android:pathData="M18,7.5 L28.5,18 L18,28.5 L7.5,18 Z" />
+</vector>

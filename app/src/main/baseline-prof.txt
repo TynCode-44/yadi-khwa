@@ -1,0 +1,9 @@
+# Baseline Profile startup rules for Yadi Khwa (یادی خوا)
+HSPLcom/yadikhwa/app/YadiKhwaApp;->**(**)**
+HSPLcom/yadikhwa/app/MainActivity;->**(**)**
+HSPLcom/yadikhwa/app/service/ZikrForegroundService;->**(**)**
+HSPLcom/yadikhwa/app/data/datastore/UserPreferencesStore;->**(**)**
+HSPLcom/yadikhwa/app/data/assets/AzkarAssetLoader;->**(**)**
+HSPLcom/yadikhwa/app/overlay/BannerOverlayView;->**(**)**
+HSPLcom/yadikhwa/app/overlay/FloatingBannerController;->**(**)**
+HSPLcom/yadikhwa/app/ui/theme/ThemeKt;->**(**)**
