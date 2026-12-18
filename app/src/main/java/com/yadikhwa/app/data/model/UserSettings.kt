@@ -23,6 +23,7 @@ data class UserSettings(
     val bannerStyle: BannerStyle = BannerStyle.FULL_TOP,
     val outputMode: ZikrOutputMode = ZikrOutputMode.BOTH,
     val onboardingCompleted: Boolean = false,
+    val honorAppLaunchConfirmed: Boolean = false,
     val cooldownSeconds: Int = 0,
     val disabledZikrIds: Set<String> = emptySet(),
     val starredZikrIds: Set<String> = emptySet(),

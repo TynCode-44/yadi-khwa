@@ -19,8 +19,26 @@ class AppStringsTest {
             assertTrue("${lang.name} onboardingUsageSteps blank", s.onboardingUsageSteps.isNotBlank())
             assertTrue("${lang.name} onboardingNotifSteps blank", s.onboardingNotifSteps.isNotBlank())
             assertTrue("${lang.name} onboardingBatterySteps blank", s.onboardingBatterySteps.isNotBlank())
+            assertTrue("${lang.name} chooseLanguageTitle blank", s.chooseLanguageTitle.isNotBlank())
+            assertTrue("${lang.name} chooseLanguageSubtitle blank", s.chooseLanguageSubtitle.isNotBlank())
+            assertTrue("${lang.name} mainLanguageBadge blank", s.mainLanguageBadge.isNotBlank())
             assertTrue("${lang.name} outputBoth blank", s.outputBoth.isNotBlank())
             assertTrue("${lang.name} styleFullTop blank", s.styleFullTop.isNotBlank())
+            assertTrue("${lang.name} notifRecoveryTitle blank", s.notifRecoveryTitle.isNotBlank())
+            assertTrue("${lang.name} notifRecoveryBody blank", s.notifRecoveryBody.isNotBlank())
+            assertTrue("${lang.name} batteryRequiredTitle blank", s.batteryRequiredTitle.isNotBlank())
+            assertTrue("${lang.name} batteryRequiredSubtitle blank", s.batteryRequiredSubtitle.isNotBlank())
+            assertTrue("${lang.name} permAccessibilityTitle blank", s.permAccessibilityTitle.isNotBlank())
+            assertTrue("${lang.name} permAccessibilityDesc blank", s.permAccessibilityDesc.isNotBlank())
+            assertTrue("${lang.name} restrictedSettingsHint blank", s.restrictedSettingsHint.isNotBlank())
+            assertTrue("${lang.name} openAppInfoBtn blank", s.openAppInfoBtn.isNotBlank())
+            assertTrue("${lang.name} onboardingAccessibilitySteps blank", s.onboardingAccessibilitySteps.isNotBlank())
+            assertTrue("${lang.name} missingPermsBannerTitle(1) blank", s.missingPermsBannerTitle(1).isNotBlank())
+            assertTrue("${lang.name} missingPermsBannerTitle(3) blank", s.missingPermsBannerTitle(3).contains("3"))
+            assertTrue("${lang.name} missingPermsBannerSubtitle blank", s.missingPermsBannerSubtitle.isNotBlank())
+            assertTrue("${lang.name} honorAppLaunchTitle blank", s.honorAppLaunchTitle.isNotBlank())
+            assertTrue("${lang.name} honorAppLaunchDesc blank", s.honorAppLaunchDesc.isNotBlank())
+            assertTrue("${lang.name} honorConfirmDoneBtn blank", s.honorConfirmDoneBtn.isNotBlank())
 
             assertTrue(s.secondsShort(0.3f).contains("0.3"))
             assertTrue(s.secondsShort(3.0f).contains("3.0"))
@@ -34,6 +52,11 @@ class AppStringsTest {
                 assertTrue("${lang.name} onboardingOemSteps($maker)", s.onboardingOemSteps(maker).isNotBlank())
             }
         }
+
+        assertEquals(
+            "بۆی دوای داخستنی بەرنامەکە لەکار نەوەستێت",
+            StringsRepository.forLanguage(AppLanguage.KURDISH_SORANI).permAccessibilityDesc
+        )
     }
 
     @Test

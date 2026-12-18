@@ -21,15 +21,20 @@ class ZikrAudioPlayer(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ttsEngine = TtsFallbackEngine(appContext)
 
+    @Volatile
+    private var isMediaPlayerPlaying: Boolean = false
     private var activePlayer: MediaPlayer? = null
     private var activeFocusRequest: AudioFocusRequest? = null
+
+    val isOwnAudioPlaying: Boolean
+        get() = isMediaPlayerPlaying || ttsEngine.isSpeaking
 
     fun playIfAllowed(
         zikr: ZikrItem,
         settings: UserSettings,
         isManualTest: Boolean
     ) {
-        if (!safeguardChecker.canPlayAudio(settings, isManualTest)) {
+        if (!safeguardChecker.canPlayAudio(settings, isManualTest, isOwnAudioPlaying)) {
             return
         }
         val volume = settings.zikrVolume.coerceIn(0f, 1f)
@@ -113,6 +118,7 @@ class ZikrAudioPlayer(
                 }
                 player.setOnPreparedListener { mp ->
                     try {
+                        isMediaPlayerPlaying = true
                         mp.start()
                     } catch (_: Exception) {
                         releasePlayerAndFocus()
@@ -128,6 +134,7 @@ class ZikrAudioPlayer(
     }
 
     private fun releasePlayerAndFocus() {
+        isMediaPlayerPlaying = false
         activePlayer?.let { player ->
             runCatching {
                 if (player.isPlaying) player.stop()

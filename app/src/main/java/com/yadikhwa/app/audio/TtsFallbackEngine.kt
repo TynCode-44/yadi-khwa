@@ -21,6 +21,9 @@ class TtsFallbackEngine(context: Context) {
     private var isReady = false
     @Volatile
     private var isInitializing = false
+    @Volatile
+    var isSpeaking = false
+        private set
 
     private var pendingText: String? = null
     private var pendingVolume: Float = 0.65f
@@ -92,13 +95,17 @@ class TtsFallbackEngine(context: Context) {
         )
         engine.setSpeechRate(0.95f)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
+            override fun onStart(utteranceId: String?) {
+                isSpeaking = true
+            }
             override fun onDone(utteranceId: String?) {
+                isSpeaking = false
                 mainHandler.post { scheduleIdleShutdown() }
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
+                isSpeaking = false
                 mainHandler.post { scheduleIdleShutdown() }
             }
         })
@@ -124,7 +131,10 @@ class TtsFallbackEngine(context: Context) {
             "zikr_${UUID.randomUUID()}"
         )
         if (res != TextToSpeech.SUCCESS) {
+            isSpeaking = false
             onUnavailable()
+        } else {
+            isSpeaking = true
         }
     }
 
@@ -148,6 +158,7 @@ class TtsFallbackEngine(context: Context) {
             clearPending()
             isReady = false
             isInitializing = false
+            isSpeaking = false
             runCatching {
                 tts?.stop()
                 tts?.shutdown()

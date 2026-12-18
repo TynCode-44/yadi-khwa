@@ -23,6 +23,12 @@
     <!-- Optional user-approved battery optimization exemption for OEMs -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Auto-granted exact alarm permission so service resurrects in ~1s if swiped from Recents -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+
     <!-- Scoped app discovery for the App Exclusion list (avoids broad QUERY_ALL_PACKAGES) -->
     <queries>
         <intent>
@@ -55,21 +61,67 @@
             android:name=".service.ZikrForegroundService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Displays user-configured Islamic remembrance (Zikr) audio and floating visual banner upon phone unlock and app launch." />
         </service>
 
+        <service
+            android:name=".service.ZikrAccessibilityService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:stopWithTask="false">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/zikr_accessibility_service" />
+        </service>
+
+        <service
+            android:name=".service.KeepAliveWatcherService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":watcher"
+            android:stopWithTask="false" />
+
+        <service
+            android:name=".service.ZikrQuickTileService"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_notification_zikr"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".service.ServiceRestartReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <receiver
             android:name=".service.BootAndUpdateReceiver"
+            android:directBootAware="true"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.USER_UNLOCKED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 

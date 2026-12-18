@@ -67,6 +67,10 @@ class MainActivity : ComponentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         permissionStatus = PermissionHelper.checkStatus(this@MainActivity)
+                        val latest = settingsOrNull
+                        if (latest != null && latest.onboardingCompleted && !latest.servicePaused) {
+                            ZikrForegroundService.syncOrStart(this@MainActivity)
+                        }
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -88,7 +92,7 @@ class MainActivity : ComponentActivity() {
                 // Ensure service starts smoothly once onboarding is complete (and not paused)
                 LaunchedEffect(settings.onboardingCompleted, settings.servicePaused) {
                     if (settings.onboardingCompleted && !settings.servicePaused) {
-                        ZikrForegroundService.startSafely(this@MainActivity)
+                        ZikrForegroundService.syncOrStart(this@MainActivity)
                     }
                 }
 
@@ -115,9 +119,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onRequestNotificationPermission = requestNotifAction,
-                            onCompleteOnboarding = {
+                            onCompleteOnboarding = { honorDone ->
                                 coroutineScope.launch {
                                     repository.preferences.setOnboardingCompleted(true)
+                                    if (honorDone) {
+                                        repository.preferences.setHonorAppLaunchConfirmed(true)
+                                    }
                                     if (!settings.servicePaused) {
                                         ZikrForegroundService.startSafely(this@MainActivity)
                                     }
@@ -128,6 +135,12 @@ class MainActivity : ComponentActivity() {
                         YadiKhwaRoot(
                             repository = repository,
                             permissionStatus = permissionStatus,
+                            honorAppLaunchConfirmed = settings.honorAppLaunchConfirmed,
+                            onConfirmHonorAppLaunch = {
+                                coroutineScope.launch {
+                                    repository.preferences.setHonorAppLaunchConfirmed(true)
+                                }
+                            },
                             onRequestNotificationPermission = requestNotifAction
                         )
                     }

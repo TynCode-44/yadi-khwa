@@ -42,6 +42,7 @@ class BannerOverlayView(
 
     init {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         clipChildren = false
         clipToPadding = false
 

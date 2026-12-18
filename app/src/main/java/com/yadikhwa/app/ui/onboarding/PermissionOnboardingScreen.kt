@@ -1,8 +1,11 @@
 package com.yadikhwa.app.ui.onboarding
 
 import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,16 +23,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -48,11 +56,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yadikhwa.app.R
 import com.yadikhwa.app.i18n.AppLanguage
 import com.yadikhwa.app.ui.components.BentoCard
 import com.yadikhwa.app.ui.components.CircleIconBadge
@@ -70,6 +89,7 @@ import com.yadikhwa.app.ui.theme.LocalAppStrings
 import com.yadikhwa.app.ui.theme.OnCopper
 import com.yadikhwa.app.ui.theme.SageBg
 import com.yadikhwa.app.ui.theme.SageSuccess
+import com.yadikhwa.app.ui.theme.SurfaceCreamCard
 import com.yadikhwa.app.ui.theme.TextEspresso
 import com.yadikhwa.app.ui.theme.TextWarmGray
 import com.yadikhwa.app.util.PermissionHelper
@@ -84,10 +104,11 @@ private data class OnboardingStepSpec(
     val isGranted: Boolean,
     val agreementLabel: String,
     val buttonLabel: String,
-    val openSettings: () -> Unit
+    val openSettings: () -> Unit,
+    val showRestrictedAppInfoHelper: Boolean = false
 )
 
-private const val TOTAL_STEPS = 5
+private const val TOTAL_STEPS = 6
 
 @Composable
 fun PermissionOnboardingScreen(
@@ -95,16 +116,30 @@ fun PermissionOnboardingScreen(
     permissionStatus: PermissionStatus,
     onSelectLanguage: (AppLanguage) -> Unit,
     onRequestNotificationPermission: () -> Unit,
-    onCompleteOnboarding: () -> Unit,
+    onCompleteOnboarding: (honorAppLaunchDone: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
 
+    var hasChosenLanguage by remember { mutableStateOf(false) }
     var currentStep by remember { mutableIntStateOf(0) }
-    val openedSteps = remember { mutableStateListOf(false, false, false, false, false) }
-    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false) }
+    val openedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
+    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
     var showTapFirstHint by remember { mutableStateOf(false) }
+
+    if (!hasChosenLanguage) {
+        LanguageSelectionStep(
+            selectedLanguage = language,
+            onSelectLanguage = onSelectLanguage,
+            onContinue = {
+                onSelectLanguage(language)
+                hasChosenLanguage = true
+            },
+            modifier = modifier
+        )
+        return
+    }
 
     val specs = listOf(
         OnboardingStepSpec(
@@ -164,6 +199,18 @@ fun PermissionOnboardingScreen(
             openSettings = { PermissionHelper.openBatteryOptimizationSettings(context) }
         ),
         OnboardingStepSpec(
+            title = strings.permAccessibilityTitle,
+            description = strings.permAccessibilityDesc,
+            stepsGuide = strings.onboardingAccessibilitySteps,
+            icon = Icons.Rounded.Shield,
+            hasSystemStatusCheck = true,
+            isGranted = permissionStatus.hasAccessibility,
+            agreementLabel = strings.onboardingCheckAgree,
+            buttonLabel = strings.onboardingOpenSettingsBtn,
+            openSettings = { PermissionHelper.openAccessibilitySettings(context) },
+            showRestrictedAppInfoHelper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionStatus.hasAccessibility
+        ),
+        OnboardingStepSpec(
             title = strings.onboardingOemTitle,
             description = strings.onboardingOemDesc,
             stepsGuide = strings.onboardingOemSteps(Build.MANUFACTURER),
@@ -179,6 +226,13 @@ fun PermissionOnboardingScreen(
     val step = specs[currentStep]
     val canConfirmStep = step.isGranted || openedSteps[currentStep]
     val isStepChecked = checkedSteps[currentStep]
+
+    LaunchedEffect(currentStep, step.hasSystemStatusCheck, step.isGranted) {
+        if (step.hasSystemStatusCheck && step.isGranted) {
+            checkedSteps[currentStep] = true
+            showTapFirstHint = false
+        }
+    }
 
     Box(
         modifier = modifier
@@ -346,6 +400,37 @@ fun PermissionOnboardingScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    if (step.showRestrictedAppInfoHelper) {
+                        OutlinedButton(
+                            onClick = {
+                                openedSteps[currentStep] = true
+                                PermissionHelper.openAppDetailsSettings(context)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, BorderCopperSoft),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = OnCopper,
+                                contentColor = CopperDeep
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.openAppInfoBtn,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
                     // Open direct system / OEM settings button
                     Button(
                         onClick = {
@@ -445,22 +530,24 @@ fun PermissionOnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (currentStep > 0) {
-                    OutlinedButton(
-                        onClick = {
+                OutlinedButton(
+                    onClick = {
+                        if (currentStep > 0) {
                             currentStep -= 1
                             showTapFirstHint = false
-                        },
-                        modifier = Modifier.height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, BorderWarmSand),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextEspresso)
-                    ) {
-                        Text(
-                            text = strings.onboardingBackBtn,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
+                        } else {
+                            hasChosenLanguage = false
+                        }
+                    },
+                    modifier = Modifier.height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BorderWarmSand),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextEspresso)
+                ) {
+                    Text(
+                        text = strings.onboardingBackBtn,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
 
                 val isLastStep = currentStep == TOTAL_STEPS - 1
@@ -470,7 +557,10 @@ fun PermissionOnboardingScreen(
                             currentStep += 1
                             showTapFirstHint = false
                         } else {
-                            onCompleteOnboarding()
+                            val honorDone = permissionStatus.isHonorOrHuaweiDevice &&
+                                openedSteps[TOTAL_STEPS - 1] &&
+                                checkedSteps[TOTAL_STEPS - 1]
+                            onCompleteOnboarding(honorDone)
                         }
                     },
                     enabled = isStepChecked,
@@ -489,6 +579,305 @@ fun PermissionOnboardingScreen(
                         text = if (isLastStep) strings.onboardingFinishBtn else strings.onboardingContinueBtn,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class LanguageFlagOption(
+    val language: AppLanguage,
+    val title: String,
+    val subtitle: String,
+    val isMain: Boolean,
+    @DrawableRes val flagRes: Int
+)
+
+@Composable
+private fun LanguageSelectionStep(
+    selectedLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalAppStrings.current
+
+    val options = listOf(
+        LanguageFlagOption(
+            language = AppLanguage.KURDISH_SORANI,
+            title = "کوردی",
+            subtitle = "کوردی سۆرانی",
+            isMain = true,
+            flagRes = R.drawable.ic_flag_kurdistan
+        ),
+        LanguageFlagOption(
+            language = AppLanguage.ARABIC,
+            title = "العربية",
+            subtitle = "اللغة العربية",
+            isMain = false,
+            flagRes = R.drawable.ic_flag_arabic
+        ),
+        LanguageFlagOption(
+            language = AppLanguage.ENGLISH,
+            title = "English",
+            subtitle = "English",
+            isMain = false,
+            flagRes = R.drawable.ic_flag_english
+        )
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BgBeigePrimary)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.5.dp, BorderCopperSoft),
+                    color = SurfaceCreamCard,
+                    shadowElevation = 2.dp
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = strings.appName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = strings.appName,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = TextEspresso,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = strings.chooseLanguageTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = CopperDeep,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "کوردی  •  العربية  •  English",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextWarmGray,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    options.forEach { option ->
+                        LanguageFlagOptionCard(
+                            option = option,
+                            mainBadgeText = strings.mainLanguageBadge,
+                            selected = selectedLanguage == option.language,
+                            onClick = { onSelectLanguage(option.language) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = strings.chooseLanguageSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextWarmGray,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onContinue,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CopperPrimary,
+                    contentColor = OnCopper
+                )
+            ) {
+                Text(
+                    text = strings.onboardingContinueBtn,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageFlagOptionCard(
+    option: LanguageFlagOption,
+    mainBadgeText: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val scrimStartColor = SurfaceCreamCard.copy(alpha = if (selected) 0.90f else 0.94f)
+    val scrimEndColor = SurfaceCreamCard.copy(alpha = if (selected) 0.34f else 0.45f)
+    val scrimColors = if (isRtl) listOf(scrimEndColor, scrimStartColor) else listOf(scrimStartColor, scrimEndColor)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = SurfaceCreamCard,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) CopperPrimary else BorderWarmSand
+        ),
+        shadowElevation = if (selected) 2.dp else 0.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 78.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            // Country flag rendered softly behind the button
+            Image(
+                painter = painterResource(id = option.flagRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .alpha(if (selected) 0.28f else 0.16f)
+            )
+
+            // Direction-aware readability scrim keeping text crisp over the background flag
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Brush.horizontalGradient(colors = scrimColors))
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) CopperPrimary else Color.Transparent)
+                        .border(
+                            width = 1.5.dp,
+                            color = if (selected) CopperPrimary else BorderWarmSand,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = OnCopper,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = option.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            ),
+                            color = TextEspresso,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (option.isMain) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = CopperContainer,
+                                border = BorderStroke(1.dp, BorderCopperSoft)
+                            ) {
+                                Text(
+                                    text = mainBadgeText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = CopperDeep,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = option.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextWarmGray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Crisp full-color country flag badge at the end of the button
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) CopperPrimary else BorderWarmSand
+                    ),
+                    shadowElevation = 2.dp
+                ) {
+                    Image(
+                        painter = painterResource(id = option.flagRes),
+                        contentDescription = option.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(width = 50.dp, height = 34.dp)
                     )
                 }
             }

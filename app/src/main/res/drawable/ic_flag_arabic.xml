@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="90dp"
+    android:height="60dp"
+    android:viewportWidth="90"
+    android:viewportHeight="60">
+    <!-- Green field -->
+    <path
+        android:fillColor="#006C35"
+        android:pathData="M0,0h90v60h-90z" />
+    <!-- Stylized Arabic calligraphy lines -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21,25h48v2.6h-48zM24,20.5h7v4h-2.5v-4zM35,19.5h2.5v6h-2.5zM41,20.5h7v4.5h-2.5v-2.2h-4.5zM52,19.5h2.5v6h-2.5zM58,20.5h9v4h-2.5v-1.8h-6.5zM23,30h44v2.4h-44zM29,16.5h4v2h-4zM45,16.5h4v2h-4zM59,16.5h4v2h-4z" />
+    <!-- Crisp Sword (blade left, hilt right) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21,39.5 L62,39.5 L64,37.2 L66,37.2 L66,39.5 L70,39.5 L70,42 L66,42 L66,44.3 L64,44.3 L62,42 L23.5,42 Z" />
+</vector>

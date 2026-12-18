@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
-import java.util.Locale
 
 private val Context.yadiKhwaDataStore: DataStore<Preferences> by preferencesDataStore(name = "yadi_khwa_prefs")
 
@@ -49,6 +48,7 @@ class UserPreferencesStore(private val context: Context) {
         val BANNER_STYLE = stringPreferencesKey("banner_style")
         val OUTPUT_MODE = stringPreferencesKey("output_mode")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val HONOR_APP_LAUNCH_CONFIRMED = booleanPreferencesKey("honor_app_launch_confirmed")
         val COOLDOWN_SECONDS = intPreferencesKey("cooldown_seconds")
         val DISABLED_ZIKR_IDS = stringSetPreferencesKey("disabled_zikr_ids")
         val STARRED_ZIKR_IDS = stringSetPreferencesKey("starred_zikr_ids")
@@ -60,9 +60,7 @@ class UserPreferencesStore(private val context: Context) {
         (21..31).map { "zikr_$it" }.toSet()
     }
 
-    private val defaultLanguage: AppLanguage by lazy {
-        AppLanguage.defaultFromLocale(Locale.getDefault().language)
-    }
+    private val defaultLanguage: AppLanguage = AppLanguage.KURDISH_SORANI
 
     val settingsFlow: Flow<UserSettings> = context.yadiKhwaDataStore.data
         .catch { ex ->
@@ -90,6 +88,7 @@ class UserPreferencesStore(private val context: Context) {
                 bannerStyle = BannerStyle.fromKey(prefs[Keys.BANNER_STYLE]),
                 outputMode = ZikrOutputMode.fromKey(prefs[Keys.OUTPUT_MODE]),
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+                honorAppLaunchConfirmed = prefs[Keys.HONOR_APP_LAUNCH_CONFIRMED] ?: false,
                 cooldownSeconds = prefs[Keys.COOLDOWN_SECONDS] ?: 0,
                 disabledZikrIds = prefs[Keys.DISABLED_ZIKR_IDS] ?: defaultDisabledLongIds,
                 starredZikrIds = prefs[Keys.STARRED_ZIKR_IDS] ?: emptySet(),
@@ -190,6 +189,10 @@ class UserPreferencesStore(private val context: Context) {
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.yadiKhwaDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun setHonorAppLaunchConfirmed(confirmed: Boolean) {
+        context.yadiKhwaDataStore.edit { it[Keys.HONOR_APP_LAUNCH_CONFIRMED] = confirmed }
     }
 
     suspend fun setCooldownSeconds(seconds: Int) {

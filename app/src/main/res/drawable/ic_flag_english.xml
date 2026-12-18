@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="90dp"
+    android:height="60dp"
+    android:viewportWidth="90"
+    android:viewportHeight="60">
+    <!-- Deep Navy Blue Base -->
+    <path
+        android:fillColor="#012169"
+        android:pathData="M0,0h90v60h-90z" />
+    <!-- White Saltire Diagonals -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,0 L10,0 L90,53.3 L90,60 L80,60 L0,6.7 Z M90,0 L80,0 L0,53.3 L0,60 L10,60 L90,6.7 Z" />
+    <!-- Red Saltire Diagonals -->
+    <path
+        android:fillColor="#C8102E"
+        android:pathData="M0,0 L6,0 L90,56 L90,60 L84,60 L0,4 Z M90,0 L84,0 L0,56 L0,60 L6,60 L90,4 Z" />
+    <!-- White Central Cross -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,0h16v60h-16z M0,22h90v16h-90z" />
+    <!-- Red Central Cross -->
+    <path
+        android:fillColor="#C8102E"
+        android:pathData="M40,0h10v60h-10z M0,25h90v10h-90z" />
+</vector>

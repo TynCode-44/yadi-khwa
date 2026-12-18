@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +35,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,11 +69,14 @@ import com.yadikhwa.app.util.PermissionStatus
 @Composable
 fun SetupWizardSheet(
     permissionStatus: PermissionStatus,
+    honorAppLaunchConfirmed: Boolean = false,
+    onConfirmHonorAppLaunch: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
+    var openedHonorAppLaunch by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -109,6 +118,46 @@ fun SetupWizardSheet(
             }
 
             PermissionStepRow(
+                title = strings.permAccessibilityTitle,
+                description = strings.permAccessibilityDesc,
+                icon = Icons.Rounded.Shield,
+                isGranted = permissionStatus.hasAccessibility,
+                onGrant = { PermissionHelper.openAccessibilitySettings(context) },
+                extraContent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionStatus.hasAccessibility) {
+                    {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = strings.restrictedSettingsHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CopperDeep
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { PermissionHelper.openAppDetailsSettings(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, BorderCopperSoft),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = OnCopper,
+                                contentColor = CopperDeep
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = strings.openAppInfoBtn,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                } else null
+            )
+
+            PermissionStepRow(
                 title = strings.permOverlayTitle,
                 description = strings.permOverlayDesc,
                 icon = Icons.Rounded.Layers,
@@ -145,6 +194,39 @@ fun SetupWizardSheet(
                 isGranted = permissionStatus.isBatteryUnrestricted,
                 onGrant = { PermissionHelper.openBatteryOptimizationSettings(context) }
             )
+
+            if (permissionStatus.isHonorOrHuaweiDevice) {
+                PermissionStepRow(
+                    title = strings.honorAppLaunchTitle,
+                    description = strings.honorAppLaunchDesc,
+                    icon = Icons.Rounded.RocketLaunch,
+                    isGranted = honorAppLaunchConfirmed,
+                    onGrant = {
+                        openedHonorAppLaunch = true
+                        PermissionHelper.openOemAutoLaunchSettings(context)
+                    },
+                    extraContent = if (!honorAppLaunchConfirmed && openedHonorAppLaunch) {
+                        {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = onConfirmHonorAppLaunch,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CopperPrimary,
+                                    contentColor = OnCopper
+                                )
+                            ) {
+                                Text(
+                                    text = strings.honorConfirmDoneBtn,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = OnCopper
+                                )
+                            }
+                        }
+                    } else null
+                )
+            }
 
             // OEM Auto-launch protection tip + direct shortcut button
             BentoCard(
@@ -220,7 +302,8 @@ private fun PermissionStepRow(
     description: String,
     icon: ImageVector,
     isGranted: Boolean,
-    onGrant: () -> Unit
+    onGrant: () -> Unit,
+    extraContent: (@Composable () -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
 
@@ -233,71 +316,76 @@ private fun PermissionStepRow(
             if (isGranted) SageSuccess.copy(alpha = 0.35f) else BorderWarmSand
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(12.dp)
         ) {
-            CircleIconBadge(
-                icon = icon,
-                backgroundColor = if (isGranted) SageBg else CopperContainer,
-                iconTint = if (isGranted) SageSuccess else CopperDeep
-            )
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextEspresso
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CircleIconBadge(
+                    icon = icon,
+                    backgroundColor = if (isGranted) SageBg else CopperContainer,
+                    iconTint = if (isGranted) SageSuccess else CopperDeep
                 )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextWarmGray
-                )
-            }
 
-            if (isGranted) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = SageBg
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextEspresso
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextWarmGray
+                    )
+                }
+
+                if (isGranted) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = SageBg
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = SageSuccess,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = SageSuccess,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = strings.permGranted,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = SageSuccess
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onGrant),
+                        shape = RoundedCornerShape(50),
+                        color = CopperPrimary
+                    ) {
                         Text(
-                            text = strings.permGranted,
+                            text = strings.permGrantAction,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = SageSuccess
+                            color = OnCopper,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
                 }
-            } else {
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onGrant),
-                    shape = RoundedCornerShape(50),
-                    color = CopperPrimary
-                ) {
-                    Text(
-                        text = strings.permGrantAction,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = OnCopper,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
             }
+            extraContent?.invoke()
         }
     }
 }

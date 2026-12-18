@@ -22,6 +22,10 @@ data class AppStrings(
     val notifBodyPaused: String,
     val notifChannelName: String,
     val notifChannelDesc: String,
+    val notifRecoveryTitle: String,
+    val notifRecoveryBody: String,
+    val batteryRequiredTitle: String,
+    val batteryRequiredSubtitle: String,
     // Home screen
     val todayRemembrances: String,
     val testNowButton: String,
@@ -125,6 +129,16 @@ data class AppStrings(
     val permNotifDesc: String,
     val permBatteryTitle: String,
     val permBatteryDesc: String,
+    val permAccessibilityTitle: String,
+    val permAccessibilityDesc: String,
+    val restrictedSettingsHint: String,
+    val openAppInfoBtn: String,
+    val onboardingAccessibilitySteps: String,
+    val missingPermsBannerTitle: (missingCount: Int) -> String,
+    val missingPermsBannerSubtitle: String,
+    val honorAppLaunchTitle: String,
+    val honorAppLaunchDesc: String,
+    val honorConfirmDoneBtn: String,
     val permGranted: String,
     val permGrantAction: String,
     val oemTipsTitle: String,
@@ -148,7 +162,10 @@ data class AppStrings(
     val onboardingContinueBtn: String,
     val onboardingBackBtn: String,
     val onboardingFinishBtn: String,
-    val onboardingStatusPending: String
+    val onboardingStatusPending: String,
+    val chooseLanguageTitle: String,
+    val chooseLanguageSubtitle: String,
+    val mainLanguageBadge: String
 )
 
 object StringsRepository {
@@ -172,6 +189,10 @@ object StringsRepository {
         notifBodyPaused = "کلیك لە دەستپێکردنەوە بکە",
         notifChannelName = "خزمەتگوزاری یادی خوا",
         notifChannelDesc = "ئاگادارکردنەوەی بێدەنگ بۆ بەردەوامبوونی یادکردنەوە",
+        notifRecoveryTitle = "یادی خوا پێویستی بە چالاککردنەوەیە",
+        notifRecoveryBody = "سیستەم خزمەتگوزارییەکەی ڕاگرت — کلیك بکە بۆ دەستپێکردنەوە و پاتری بکە بێ سنوور",
+        batteryRequiredTitle = "پاراستنی پاتری چالاک بکە",
+        batteryRequiredSubtitle = "بۆ ئەوەی مۆبایلەکەت دوای ماوەیەک ئەپەکە نەوەستێنێت، بێ سنوورداری پاتری چالاک بکە",
         todayRemembrances = "زیکرەکانی ئەمڕۆ",
         testNowButton = "تاقیکردنەوەی پانێڵ و دەنگ",
         testTriggeredToast = "پانێڵی زیکر پیشاندرا",
@@ -269,19 +290,31 @@ object StringsRepository {
         permNotifDesc = "بۆ بەردەوامبوونی خزمەتگوزارییەکە",
         permBatteryTitle = "بێ سنوورداری پاتری",
         permBatteryDesc = "ڕێگری دەکات لە کوژانەوەی ئەپەکە",
+        permAccessibilityTitle = "کارکردن دوای داخستنی ئەپ (Accessibility)",
+        permAccessibilityDesc = "بۆی دوای داخستنی بەرنامەکە لەکار نەوەستێت",
+        restrictedSettingsHint = "بۆ Android 13+: ئەگەر نووسرا Restricted setting، سەرەتا کرتە لە «زانیاری ئەپ» بکە و لە سێ خاڵی سەرەوە (⋮) بژاردەی Allow restricted settings چالاک بکە.",
+        openAppInfoBtn = "١. زانیاری ئەپ (⋮ Allow restricted)",
+        onboardingAccessibilitySteps = "١. لە Android 13+ ئەگەر قوفڵ بوو (Restricted setting): کرتە لە «زانیاری ئەپ» بکە -> سێ خاڵی سەرەوە (⋮) -> Allow restricted settings.\n٢. کرتە لە کردنەوەی Accessibility بکە -> Installed Apps -> «یادی خوا» چالاک بکە.",
+        missingPermsBannerTitle = { n ->
+            if (n <= 1) "١ مۆڵەت تەواو نەکراوە — کرتە بکە" else "$n مۆڵەت تەواو نەکراون — کرتە بکە"
+        },
+        missingPermsBannerSubtitle = "تکایە هەموو مۆڵەتەکان چالاک بکە تا بەرنامەکە بەبێ وەستان کار بکات",
+        honorAppLaunchTitle = "کارپێکردنی خۆکار (Honor / Huawei)",
+        honorAppLaunchDesc = "لە Honor و Huawei بیگۆڕە بۆ Manual و هەر ٣ بژاردەکە چالاک بکە",
+        honorConfirmDoneBtn = "چالاکم کرد ✓",
         permGranted = "پەسەندکراوە",
         permGrantAction = "پێدان",
         oemTipsTitle = "ئامۆژگاری بۆ مانەوەی بەردەوام",
         oemTipsBody = { manufacturer ->
             when {
                 manufacturer.contains("honor", true) || manufacturer.contains("huawei", true) ->
-                    "لە Honor/Huawei: بچۆ Settings > Apps > App launch، یادی خوا بکە Manual و هەموو بژاردەکان چالاک بکە."
+                    "لە Honor/Huawei: لە App launch یادی خوا بکە Manual (هەر ٣ بژاردەکە چالاک بکە) و لە Recent Apps قوفڵی بدە (ڕایکێشە خوارەوە)."
                 manufacturer.contains("xiaomi", true) || manufacturer.contains("redmi", true) || manufacturer.contains("poco", true) ->
-                    "لە Xiaomi/Redmi: لە App Info بژاردەی Autostart چالاک بکە و Battery saver بخەرە No restrictions."
+                    "لە Xiaomi/Redmi: بژاردەی Autostart چالاک بکە، پاتری بخەرە No restrictions و لە Recent Apps قوفڵی بدە."
                 manufacturer.contains("samsung", true) ->
-                    "لە Samsung: بچۆ Device care > Battery > Background usage limits و یادی خوا مەخەرە Sleeping apps."
+                    "لە Samsung: پاتری بکە Unrestricted، مەیخەرە Sleeping apps و لە Recent Apps بژاردەی Keep open چالاک بکە."
                 else ->
-                    "لە بەشی Battery Optimization بژاردەی Unrestricted بۆ یادی خوا هەڵبژێرە."
+                    "لە بەشی Battery بژاردەی Unrestricted هەڵبژێرە و Accessibility چالاک بکە تا دوای داخستنیش کار بکات."
             }
         },
         onboardingWelcomeTitle = "ڕێکخستنی مۆڵەتە پێویستەکان",
@@ -313,7 +346,10 @@ object StringsRepository {
         onboardingContinueBtn = "بەردەوامبوون",
         onboardingBackBtn = "گەڕانەوە",
         onboardingFinishBtn = "ڕازیم و دەستپێکردن",
-        onboardingStatusPending = "هێشتا چالاک نەکراوە"
+        onboardingStatusPending = "هێشتا چالاک نەکراوە",
+        chooseLanguageTitle = "زمانەکەت هەڵبژێرە",
+        chooseLanguageSubtitle = "دەتوانیت دواتر لە ڕێکخستنەکاندا زمان بگۆڕیت",
+        mainLanguageBadge = "سەرەکی"
     )
 
     private val arabic = AppStrings(
@@ -335,6 +371,10 @@ object StringsRepository {
         notifBodyPaused = "اضغط تشغيل لإعادة التفعيل",
         notifChannelName = "خدمة يادي خوا",
         notifChannelDesc = "إشعار صامت لاستمرار التذكير بالأذكار",
+        notifRecoveryTitle = "يادي خوا يحتاج إلى إعادة التفعيل",
+        notifRecoveryBody = "أوقف النظام الخدمة في الخلفية — اضغط للاستئناف واضبط البطارية بلا قيود",
+        batteryRequiredTitle = "فعّل حماية البطارية للعمل المستمر",
+        batteryRequiredSubtitle = "لمنع الهاتف من إيقاف التطبيق بعد فترة، امنح استثناء البطارية الآن",
         todayRemembrances = "أذكار اليوم",
         testNowButton = "تجربة البانر والصوت الآن",
         testTriggeredToast = "تم عرض بانر الذكر",
@@ -432,19 +472,31 @@ object StringsRepository {
         permNotifDesc = "لإبقاء الخدمة نشطة بشفافية",
         permBatteryTitle = "استثناء البطارية",
         permBatteryDesc = "يمنع النظام من إغلاق التطبيق",
+        permAccessibilityTitle = "الاستمرار بعد إغلاق التطبيق (إمكانية الوصول)",
+        permAccessibilityDesc = "حتى لا يتوقف التطبيق عن العمل بعد إغلاقه",
+        restrictedSettingsHint = "لنظام Android 13+: إذا ظهر (إعداد مقيّد / Restricted setting)، اضغط «معلومات التطبيق» أولاً ومن القائمة العلوية (⋮) اختر السماح بالإعدادات المقيّدة.",
+        openAppInfoBtn = "١. معلومات التطبيق (⋮ السماح بالمقيّد)",
+        onboardingAccessibilitySteps = "١. في Android 13+ إذا ظهر إعداد مقيّد: افتح «معلومات التطبيق» -> القائمة العلوية (⋮) -> السماح بالإعدادات المقيّدة.\n٢. افتح إمكانية الوصول -> التطبيقات المثبتة -> فعّل «يادي خوا».",
+        missingPermsBannerTitle = { n ->
+            if (n <= 1) "صلاحية واحدة ناقصة — اضغط للإكمال" else "$n صلاحيات ناقصة — اضغط للإكمال"
+        },
+        missingPermsBannerSubtitle = "يرجى تفعيل جميع الصلاحيات حتى يعمل التطبيق دون توقف",
+        honorAppLaunchTitle = "التشغيل التلقائي (Honor / Huawei)",
+        honorAppLaunchDesc = "حوّل يادي خوا إلى يدوي (Manual) وفعّل الخيارات الثلاثة",
+        honorConfirmDoneBtn = "قمت بتفعيله ✓",
         permGranted = "ممنوحة",
         permGrantAction = "منح",
         oemTipsTitle = "نصائح منع الإغلاق التلقائي",
         oemTipsBody = { manufacturer ->
             when {
                 manufacturer.contains("honor", true) || manufacturer.contains("huawei", true) ->
-                    "لأجهزة Honor / Huawei: الإعدادات > التطبيقات > تشغيل التطبيقات، حوّل يادي خوا إلى يدوي وفعّل التشغيل التلقائي."
+                    "لأجهزة Honor / Huawei: حوّل يادي خوا في (تشغيل التطبيقات) إلى يدوي وفعّل الخيارات الثلاثة، واقفل بطاقة التطبيق في التطبيقات الحديثة."
                 manufacturer.contains("xiaomi", true) || manufacturer.contains("redmi", true) || manufacturer.contains("poco", true) ->
-                    "لأجهزة Xiaomi / Redmi: فعّل التشغيل التلقائي (Autostart) واضبط البطارية على (بلا قيود)."
+                    "لأجهزة Xiaomi / Redmi: فعّل التشغيل التلقائي (Autostart)، واضبط البطارية (بلا قيود)، واقفل التطبيق في القائمة الحديثة."
                 manufacturer.contains("samsung", true) ->
-                    "لأجهزة Samsung: العناية بالجهاز > البطارية > حدود الخلفية وتأكد أن يادي خوا غير مقيد."
+                    "لأجهزة Samsung: اضبط البطارية على (غير مقيد) واختر (إبقاء مفتوحاً / Keep open) في شاشة التطبيقات الحديثة."
                 else ->
-                    "اضبط البطارية على (غير مقيد / Unrestricted) لتطبيق يادي خوا."
+                    "اضبط البطارية على (غير مقيد) وفعّل خدمة إمكانية الوصول ليستمر التطبيق بعد الإغلاق."
             }
         },
         onboardingWelcomeTitle = "إعداد الصلاحيات المطلوبة",
@@ -476,7 +528,10 @@ object StringsRepository {
         onboardingContinueBtn = "متابعة",
         onboardingBackBtn = "رجوع",
         onboardingFinishBtn = "أوافق وابدأ التطبيق",
-        onboardingStatusPending = "غير مفعّلة بعد"
+        onboardingStatusPending = "غير مفعّلة بعد",
+        chooseLanguageTitle = "اختر لغتك",
+        chooseLanguageSubtitle = "يمكنك تغيير اللغة لاحقاً من الإعدادات",
+        mainLanguageBadge = "الأساسية"
     )
 
     private val english = AppStrings(
@@ -498,6 +553,10 @@ object StringsRepository {
         notifBodyPaused = "Tap Resume to continue reminders",
         notifChannelName = "Yadi Khwa Service",
         notifChannelDesc = "Silent ongoing notification for remembrance reminders",
+        notifRecoveryTitle = "Tap to resume Yadi Khwa",
+        notifRecoveryBody = "System battery saver paused background reminders — tap to resume and set Unrestricted Battery",
+        batteryRequiredTitle = "Enable Unrestricted Battery",
+        batteryRequiredSubtitle = "Prevents Android from stopping Yadi Khwa in the background after some time",
         todayRemembrances = "Today's Remembrances",
         testNowButton = "Test Banner & Sound Now",
         testTriggeredToast = "Zikr banner shown",
@@ -595,19 +654,31 @@ object StringsRepository {
         permNotifDesc = "Keeps the reminder service running reliably",
         permBatteryTitle = "Unrestricted Battery",
         permBatteryDesc = "Prevents the system from stopping reminders",
+        permAccessibilityTitle = "Keep Working After Closing (Accessibility)",
+        permAccessibilityDesc = "So the app doesn't stop working after you close it",
+        restrictedSettingsHint = "Android 13+ tip: If Accessibility says 'Restricted setting', tap 'Open App Info' first -> top-right ⋮ menu -> 'Allow restricted settings', then enable Accessibility.",
+        openAppInfoBtn = "1. Open App Info (⋮ Allow Restricted)",
+        onboardingAccessibilitySteps = "1. On Android 13+, if grayed out ('Restricted setting'): tap 'Open App Info' -> top-right ⋮ -> 'Allow restricted settings'.\n2. Tap Open Accessibility -> Installed Apps -> turn 'Yadi Khwa' ON.",
+        missingPermsBannerTitle = { n ->
+            if (n <= 1) "1 required permission missing — tap to fix" else "$n required permissions missing — tap to fix"
+        },
+        missingPermsBannerSubtitle = "Enable all required permissions so Yadi Khwa keeps working",
+        honorAppLaunchTitle = "App Launch — Manual (Honor / Huawei)",
+        honorAppLaunchDesc = "Switch Yadi Khwa to Manual and enable all 3 toggles",
+        honorConfirmDoneBtn = "I turned it ON ✓",
         permGranted = "Granted",
         permGrantAction = "Grant",
         oemTipsTitle = "Battery Persistence Tips",
         oemTipsBody = { manufacturer ->
             when {
                 manufacturer.contains("honor", true) || manufacturer.contains("huawei", true) ->
-                    "For Honor / Huawei: Settings > Apps > App launch, set Yadi Khwa to Manual and enable all toggles."
+                    "For Honor / Huawei: Set App launch to Manual (enable all 3 toggles) and lock Yadi Khwa in Recent Apps (swipe card down)."
                 manufacturer.contains("xiaomi", true) || manufacturer.contains("redmi", true) || manufacturer.contains("poco", true) ->
-                    "For Xiaomi / Redmi: Enable Autostart in App Info and set Battery saver to No restrictions."
+                    "For Xiaomi / Redmi: Enable Autostart, set Battery saver to No restrictions, and lock the card in Recent Apps."
                 manufacturer.contains("samsung", true) ->
-                    "For Samsung: Device care > Battery > Background usage limits, ensure Yadi Khwa is not in Sleeping apps."
+                    "For Samsung: Set Battery to Unrestricted and tap the app icon in Recent Apps -> 'Keep open'."
                 else ->
-                    "Set Battery usage to Unrestricted for Yadi Khwa in App Info."
+                    "Enable Accessibility protection and Unrestricted Battery so reminders stay active after closing."
             }
         },
         onboardingWelcomeTitle = "Set Up Required Permissions",
@@ -639,7 +710,10 @@ object StringsRepository {
         onboardingContinueBtn = "Continue",
         onboardingBackBtn = "Back",
         onboardingFinishBtn = "I Agree & Start App",
-        onboardingStatusPending = "Not enabled yet"
+        onboardingStatusPending = "Not enabled yet",
+        chooseLanguageTitle = "Choose Your Language",
+        chooseLanguageSubtitle = "You can change this anytime in Settings",
+        mainLanguageBadge = "Main"
     )
 
     fun forLanguage(language: AppLanguage): AppStrings = when (language) {

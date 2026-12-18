@@ -1,14 +1,21 @@
 package com.yadikhwa.app.worker
 
 import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.yadikhwa.app.YadiKhwaApp
+import com.yadikhwa.app.i18n.AppLanguage
+import com.yadikhwa.app.service.NotificationHelper
+import com.yadikhwa.app.service.ServiceKeepAliveScheduler
 import com.yadikhwa.app.service.ZikrForegroundService
 import java.util.concurrent.TimeUnit
 
@@ -23,35 +30,69 @@ class ServiceWatchdogWorker(
             app.container.repository.getSettingsSnapshot()
         }.getOrNull() ?: return Result.success()
 
+        if (!settings.onboardingCompleted) {
+            return Result.success()
+        }
+
         if (!settings.servicePaused) {
-            // Re-sync even if isRunning is true so stale service states recover cleanly
-            ZikrForegroundService.startSafely(
-                applicationContext,
-                ZikrForegroundService.ACTION_START_OR_SYNC
+            ServiceKeepAliveScheduler.schedulePeriodicPulse(applicationContext)
+            ZikrForegroundService.ensureAliveFromBackground(
+                context = applicationContext,
+                language = settings.language
             )
+        } else {
+            ServiceKeepAliveScheduler.cancelAll(applicationContext)
         }
         return Result.success()
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val app = applicationContext as? YadiKhwaApp
+        val settings = runCatching { app?.container?.repository?.getSettingsSnapshot() }.getOrNull()
+        val notification = NotificationHelper.buildServiceNotification(
+            context = applicationContext,
+            language = settings?.language ?: AppLanguage.KURDISH_SORANI,
+            isPaused = settings?.servicePaused ?: false
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ForegroundInfo(
+                NotificationHelper.NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            ForegroundInfo(NotificationHelper.NOTIFICATION_ID, notification)
+        }
     }
 
     companion object {
         private const val PERIODIC_WORK_NAME = "yadi_khwa_service_watchdog"
         private const val IMMEDIATE_WORK_NAME = "yadi_khwa_service_watchdog_now"
 
-        fun schedulePeriodic(context: Context) {
+        fun schedulePeriodic(context: Context, forceUpdate: Boolean = false) {
             val request = PeriodicWorkRequestBuilder<ServiceWatchdogWorker>(
                 15L,
                 TimeUnit.MINUTES
             ).build()
 
+            val policy = if (forceUpdate) {
+                ExistingPeriodicWorkPolicy.UPDATE
+            } else {
+                // KEEP prevents resetting the 15-minute countdown every time the process wakes
+                ExistingPeriodicWorkPolicy.KEEP
+            }
+
             WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                 PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                policy,
                 request
             )
         }
 
         fun enqueueImmediateCheck(context: Context) {
-            val request = OneTimeWorkRequestBuilder<ServiceWatchdogWorker>().build()
+            val request = OneTimeWorkRequestBuilder<ServiceWatchdogWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,

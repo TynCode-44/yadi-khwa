@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,8 +62,6 @@ import com.yadikhwa.app.ui.components.CircleIconBadge
 import com.yadikhwa.app.ui.components.CircularHeaderPill
 import com.yadikhwa.app.ui.components.CopperSwitch
 import com.yadikhwa.app.ui.components.IslamicStarBadge
-import com.yadikhwa.app.ui.theme.AmberBg
-import com.yadikhwa.app.ui.theme.AmberWarn
 import com.yadikhwa.app.ui.theme.BgSandSecondary
 import com.yadikhwa.app.ui.theme.BorderCopperSoft
 import com.yadikhwa.app.ui.theme.BorderWarmSand
@@ -159,53 +156,6 @@ fun HomeScreen(
                     color = TextWarmGray,
                     maxLines = 2
                 )
-            }
-
-            // Missing permissions health banner (stacked CTA so text never squeezes/clips)
-            if (!permissionStatus.allCoreGranted) {
-                BentoCard(
-                    containerColor = AmberBg,
-                    borderColor = AmberWarn.copy(alpha = 0.35f),
-                    onClick = onOpenSetupWizard
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircleIconBadge(
-                            icon = Icons.Rounded.WarningAmber,
-                            backgroundColor = OnCopper,
-                            iconTint = AmberWarn
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.setupRequiredTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextEspresso
-                            )
-                            Text(
-                                text = strings.setupRequiredSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextWarmGray
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = CopperPrimary,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = strings.openSetupWizard,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = OnCopper,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                        )
-                    }
-                }
             }
 
             // Hero Remembrance & Test Card

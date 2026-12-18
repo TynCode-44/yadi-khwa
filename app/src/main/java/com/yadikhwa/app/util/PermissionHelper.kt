@@ -1,6 +1,8 @@
 package com.yadikhwa.app.util
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
@@ -11,19 +13,40 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
+import com.yadikhwa.app.service.ZikrAccessibilityService
 
 data class PermissionStatus(
     val hasOverlay: Boolean,
     val hasUsageAccess: Boolean,
     val hasNotifications: Boolean,
-    val isBatteryUnrestricted: Boolean
+    val isBatteryUnrestricted: Boolean,
+    val hasAccessibility: Boolean = false,
+    val isHonorOrHuaweiDevice: Boolean = false
 ) {
     val allCoreGranted: Boolean
         get() = hasOverlay && hasUsageAccess && hasNotifications
 
+    val allFivePermissionsGranted: Boolean
+        get() = hasOverlay && hasUsageAccess && hasNotifications && isBatteryUnrestricted && hasAccessibility
+
     val allRecommendedGranted: Boolean
-        get() = allCoreGranted && isBatteryUnrestricted
+        get() = allFivePermissionsGranted
+
+    fun missingRequiredCount(honorAppLaunchConfirmed: Boolean): Int {
+        var missing = 0
+        if (!hasOverlay) missing++
+        if (!hasUsageAccess) missing++
+        if (!hasNotifications) missing++
+        if (!isBatteryUnrestricted) missing++
+        if (!hasAccessibility) missing++
+        if (isHonorOrHuaweiDevice && !honorAppLaunchConfirmed) missing++
+        return missing
+    }
+
+    fun requiresRedPermissionBanner(honorAppLaunchConfirmed: Boolean): Boolean =
+        missingRequiredCount(honorAppLaunchConfirmed) > 0
 }
 
 object PermissionHelper {
@@ -32,8 +55,47 @@ object PermissionHelper {
         hasOverlay = hasOverlayPermission(context),
         hasUsageAccess = hasUsageStatsPermission(context),
         hasNotifications = hasNotificationPermission(context),
-        isBatteryUnrestricted = isIgnoringBatteryOptimizations(context)
+        isBatteryUnrestricted = isIgnoringBatteryOptimizations(context),
+        hasAccessibility = isAccessibilityServiceEnabled(context),
+        isHonorOrHuaweiDevice = isHonorOrHuawei()
     )
+
+    fun isAccessibilityServiceEnabled(context: Context): Boolean {
+        if (ZikrAccessibilityService.isConnected) return true
+
+        val expectedFull = "${context.packageName}/${ZikrAccessibilityService::class.java.name}"
+        val expectedShort = "${context.packageName}/.service.ZikrAccessibilityService"
+
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        val foundInManager = runCatching {
+            am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                ?.any { info ->
+                    val id = info.id ?: ""
+                    id.equals(expectedFull, ignoreCase = true) ||
+                        id.equals(expectedShort, ignoreCase = true) ||
+                        (info.resolveInfo?.serviceInfo?.packageName == context.packageName &&
+                            info.resolveInfo?.serviceInfo?.name == ZikrAccessibilityService::class.java.name)
+                } == true
+        }.getOrDefault(false)
+        if (foundInManager) return true
+
+        val enabledSetting = runCatching {
+            Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0)
+        }.getOrDefault(0)
+        if (enabledSetting != 1) return false
+
+        val colonSplitter = runCatching {
+            Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            )
+        }.getOrNull() ?: return false
+
+        return colonSplitter.split(':').any { entry ->
+            entry.equals(expectedFull, ignoreCase = true) ||
+                entry.equals(expectedShort, ignoreCase = true)
+        }
+    }
 
     fun hasOverlayPermission(context: Context): Boolean =
         Settings.canDrawOverlays(context)
@@ -78,31 +140,65 @@ object PermissionHelper {
         return maker.contains("honor") || maker.contains("huawei")
     }
 
+    private fun Intent.withNewTaskIfNeeded(context: Context): Intent = apply {
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
     fun createOverlaySettingsIntent(context: Context): Intent = Intent(
         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
         Uri.parse("package:${context.packageName}")
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    ).withNewTaskIfNeeded(context)
 
-    fun createUsageAccessIntent(): Intent = Intent(
+    fun createUsageAccessIntent(context: Context? = null): Intent = Intent(
         Settings.ACTION_USAGE_ACCESS_SETTINGS
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    ).apply {
+        if (context == null || context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
 
     fun createNotificationSettingsIntent(context: Context): Intent = Intent(
         Settings.ACTION_APP_NOTIFICATION_SETTINGS
     ).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     fun createBatteryOptimizationIntent(context: Context): Intent = Intent(
         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
         Uri.parse("package:${context.packageName}")
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    ).withNewTaskIfNeeded(context)
+
+    fun createBatteryOptimizationListIntent(context: Context): Intent = Intent(
+        Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+    ).withNewTaskIfNeeded(context)
 
     fun createAppDetailsIntent(context: Context): Intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.parse("package:${context.packageName}")
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    ).withNewTaskIfNeeded(context)
+
+    fun createAccessibilitySettingsIntent(context: Context): Intent = Intent(
+        Settings.ACTION_ACCESSIBILITY_SETTINGS
+    ).withNewTaskIfNeeded(context)
+
+    fun openAccessibilitySettings(context: Context) {
+        runCatching {
+            context.startActivity(createAccessibilitySettingsIntent(context))
+        }.onFailure {
+            runCatching { context.startActivity(createAppDetailsIntent(context)) }
+        }
+    }
+
+    fun openAppDetailsSettings(context: Context) {
+        runCatching {
+            context.startActivity(createAppDetailsIntent(context))
+        }
+    }
 
     fun openOverlaySettings(context: Context) {
         runCatching {
@@ -117,13 +213,13 @@ object PermissionHelper {
             val directIntent = Intent(
                 Settings.ACTION_USAGE_ACCESS_SETTINGS,
                 Uri.parse("package:${context.packageName}")
-            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            ).withNewTaskIfNeeded(context)
             context.startActivity(directIntent)
         }
         if (directResult.isSuccess) return
 
         runCatching {
-            context.startActivity(createUsageAccessIntent())
+            context.startActivity(createUsageAccessIntent(context))
         }.onFailure {
             runCatching { context.startActivity(createAppDetailsIntent(context)) }
         }
@@ -133,7 +229,11 @@ object PermissionHelper {
         runCatching {
             context.startActivity(createBatteryOptimizationIntent(context))
         }.onFailure {
-            runCatching { context.startActivity(createAppDetailsIntent(context)) }
+            runCatching {
+                context.startActivity(createBatteryOptimizationListIntent(context))
+            }.onFailure {
+                runCatching { context.startActivity(createAppDetailsIntent(context)) }
+            }
         }
     }
 
@@ -145,6 +245,7 @@ object PermissionHelper {
             maker.contains("samsung") -> SAMSUNG_COMPONENTS
             maker.contains("oppo") || maker.contains("realme") || maker.contains("oneplus") -> OPLUS_COMPONENTS
             maker.contains("vivo") || maker.contains("iqoo") -> VIVO_COMPONENTS
+            maker.contains("tecno") || maker.contains("infinix") || maker.contains("itel") -> TRANSSION_COMPONENTS
             else -> emptyList()
         }
 
@@ -152,7 +253,9 @@ object PermissionHelper {
             val started = runCatching {
                 val intent = Intent().apply {
                     setComponent(component)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (context !is Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                 }
                 context.startActivity(intent)
             }.isSuccess
@@ -192,6 +295,10 @@ object PermissionHelper {
         ComponentName(
             "com.miui.securitycenter",
             "com.miui.permcenter.autostart.AutoStartManagementActivity"
+        ),
+        ComponentName(
+            "com.miui.powerkeeper",
+            "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
         )
     )
 
@@ -203,6 +310,10 @@ object PermissionHelper {
         ComponentName(
             "com.samsung.android.sm",
             "com.samsung.android.sm.battery.ui.BatteryActivity"
+        ),
+        ComponentName(
+            "com.samsung.android.sm_cn",
+            "com.samsung.android.sm.ui.ram.AutoRunActivity"
         )
     )
 
@@ -210,6 +321,10 @@ object PermissionHelper {
         ComponentName(
             "com.coloros.safecenter",
             "com.coloros.safecenter.permission.startup.StartupAppListActivity"
+        ),
+        ComponentName(
+            "com.coloros.safecenter",
+            "com.coloros.safecenter.startupapp.StartupAppListActivity"
         ),
         ComponentName(
             "com.oplus.battery",
@@ -223,8 +338,19 @@ object PermissionHelper {
 
     private val VIVO_COMPONENTS = listOf(
         ComponentName(
+            "com.vivo.permissionmanager",
+            "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+        ),
+        ComponentName(
             "com.iqoo.secure",
             "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"
+        )
+    )
+
+    private val TRANSSION_COMPONENTS = listOf(
+        ComponentName(
+            "com.transsion.phonemaster",
+            "com.cyin.himgr.autostart.AutoStartActivity"
         )
     )
 }

@@ -10,7 +10,11 @@ class AudioSafeguardChecker(context: Context) {
     private val audioManager = context.applicationContext
         .getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-    fun canPlayAudio(settings: UserSettings, isManualTest: Boolean): Boolean {
+    fun canPlayAudio(
+        settings: UserSettings,
+        isManualTest: Boolean,
+        isOwnAudioPlaying: Boolean = false
+    ): Boolean {
         if (settings.zikrVolume <= 0.01f) return false
 
         // Always mute during active phone or VoIP calls
@@ -27,8 +31,8 @@ class AudioSafeguardChecker(context: Context) {
             return false
         }
 
-        // Suppress audio if user is currently watching a video/lecture or listening to audio
-        if (settings.muteDuringMedia && audioManager.isMusicActive) {
+        // Suppress audio if user is currently watching a video/lecture or listening to external audio
+        if (settings.muteDuringMedia && !isOwnAudioPlaying && audioManager.isMusicActive) {
             return false
         }
 
