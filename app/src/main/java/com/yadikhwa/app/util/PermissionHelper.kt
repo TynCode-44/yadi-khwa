@@ -139,6 +139,12 @@ object PermissionHelper {
         Uri.parse("package:${context.packageName}")
     ).withNewTaskIfNeeded(context)
 
+    fun openAppDetailsSettings(context: Context) {
+        runCatching {
+            context.startActivity(createAppDetailsIntent(context))
+        }
+    }
+
     fun openOverlaySettings(context: Context) {
         runCatching {
             context.startActivity(createOverlaySettingsIntent(context))

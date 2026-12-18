@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -114,6 +115,58 @@ fun SetupWizardSheet(
                         .size(24.dp)
                         .clickable(onClick = onDismiss)
                 )
+            }
+
+            // First: Remove App Restriction in App Info so Android lets the user grant Overlay & Usage Access
+            BentoCard(
+                containerColor = CopperContainer.copy(alpha = 0.45f),
+                borderColor = BorderCopperSoft
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircleIconBadge(
+                        icon = Icons.Rounded.Shield,
+                        backgroundColor = OnCopper,
+                        iconTint = CopperDeep
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.permRemoveRestrictionTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextEspresso
+                        )
+                        Text(
+                            text = strings.permRemoveRestrictionDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextWarmGray
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { PermissionHelper.openAppDetailsSettings(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BorderCopperSoft),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = OnCopper,
+                        contentColor = CopperDeep
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = strings.onboardingOpenAppInfoBtn,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
             }
 
             PermissionStepRow(

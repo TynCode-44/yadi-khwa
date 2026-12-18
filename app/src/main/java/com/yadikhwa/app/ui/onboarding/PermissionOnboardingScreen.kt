@@ -35,7 +35,9 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -106,7 +108,7 @@ private data class OnboardingStepSpec(
     val openSettings: () -> Unit
 )
 
-private const val TOTAL_STEPS = 5
+private const val TOTAL_STEPS = 6
 
 @Composable
 fun PermissionOnboardingScreen(
@@ -121,9 +123,10 @@ fun PermissionOnboardingScreen(
     val context = LocalContext.current
 
     var hasChosenLanguage by remember { mutableStateOf(false) }
+    var hasConfirmedIntroNotice by remember { mutableStateOf(false) }
     var currentStep by remember { mutableIntStateOf(0) }
-    val openedSteps = remember { mutableStateListOf(false, false, false, false, false) }
-    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false) }
+    val openedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
+    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
     var showTapFirstHint by remember { mutableStateOf(false) }
 
     if (!hasChosenLanguage) {
@@ -139,7 +142,27 @@ fun PermissionOnboardingScreen(
         return
     }
 
+    if (!hasConfirmedIntroNotice) {
+        PermissionsIntroNoticeStep(
+            onConfirmOk = { hasConfirmedIntroNotice = true },
+            onBack = { hasChosenLanguage = false },
+            modifier = modifier
+        )
+        return
+    }
+
     val specs = listOf(
+        OnboardingStepSpec(
+            title = strings.permRemoveRestrictionTitle,
+            description = strings.permRemoveRestrictionDesc,
+            stepsGuide = strings.onboardingRemoveRestrictionSteps,
+            icon = Icons.Rounded.Shield,
+            hasSystemStatusCheck = false,
+            isGranted = false,
+            agreementLabel = strings.onboardingCheckRestrictionAgree,
+            buttonLabel = strings.onboardingOpenAppInfoBtn,
+            openSettings = { PermissionHelper.openAppDetailsSettings(context) }
+        ),
         OnboardingStepSpec(
             title = strings.permOverlayTitle,
             description = strings.permOverlayDesc,
@@ -491,7 +514,7 @@ fun PermissionOnboardingScreen(
                             currentStep -= 1
                             showTapFirstHint = false
                         } else {
-                            hasChosenLanguage = false
+                            hasConfirmedIntroNotice = false
                         }
                     },
                     modifier = Modifier.height(50.dp),
@@ -533,6 +556,104 @@ fun PermissionOnboardingScreen(
                     Text(
                         text = if (isLastStep) strings.onboardingFinishBtn else strings.onboardingContinueBtn,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionsIntroNoticeStep(
+    onConfirmOk: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalAppStrings.current
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BgBeigePrimary)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            BentoCard(borderColor = BorderCopperSoft) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    CircleIconBadge(
+                        icon = Icons.Rounded.WarningAmber,
+                        backgroundColor = AmberBg,
+                        iconTint = AmberWarn,
+                        size = 64.dp
+                    )
+                    Text(
+                        text = strings.onboardingIntroNoticeTitle,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = CopperDeep,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = strings.onboardingIntroNoticeBody,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 28.sp
+                        ),
+                        color = TextEspresso,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onBack,
+                    modifier = Modifier.height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BorderWarmSand),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextEspresso)
+                ) {
+                    Text(
+                        text = strings.onboardingBackBtn,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
+                Button(
+                    onClick = onConfirmOk,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CopperPrimary,
+                        contentColor = OnCopper
+                    )
+                ) {
+                    Text(
+                        text = strings.onboardingOkBtn,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        ),
                         maxLines = 1
                     )
                 }

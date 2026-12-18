@@ -34,6 +34,14 @@ class AppStringsTest {
             assertTrue("${lang.name} honorAppLaunchTitle blank", s.honorAppLaunchTitle.isNotBlank())
             assertTrue("${lang.name} honorAppLaunchDesc blank", s.honorAppLaunchDesc.isNotBlank())
             assertTrue("${lang.name} honorConfirmDoneBtn blank", s.honorConfirmDoneBtn.isNotBlank())
+            assertTrue("${lang.name} onboardingIntroNoticeTitle blank", s.onboardingIntroNoticeTitle.isNotBlank())
+            assertTrue("${lang.name} onboardingIntroNoticeBody blank", s.onboardingIntroNoticeBody.isNotBlank())
+            assertTrue("${lang.name} onboardingOkBtn blank", s.onboardingOkBtn.isNotBlank())
+            assertTrue("${lang.name} permRemoveRestrictionTitle blank", s.permRemoveRestrictionTitle.isNotBlank())
+            assertTrue("${lang.name} permRemoveRestrictionDesc blank", s.permRemoveRestrictionDesc.isNotBlank())
+            assertTrue("${lang.name} onboardingRemoveRestrictionSteps blank", s.onboardingRemoveRestrictionSteps.isNotBlank())
+            assertTrue("${lang.name} onboardingOpenAppInfoBtn blank", s.onboardingOpenAppInfoBtn.isNotBlank())
+            assertTrue("${lang.name} onboardingCheckRestrictionAgree blank", s.onboardingCheckRestrictionAgree.isNotBlank())
 
             assertTrue(s.secondsShort(0.3f).contains("0.3"))
             assertTrue(s.secondsShort(3.0f).contains("3.0"))
@@ -47,6 +55,11 @@ class AppStringsTest {
                 assertTrue("${lang.name} onboardingOemSteps($maker)", s.onboardingOemSteps(maker).isNotBlank())
             }
         }
+
+        assertEquals(
+            "پێویستە ئەم شتانە بکەیت بۆی ئەپەکە بەباشی کاربکات، ئەگینا کار ناکات",
+            StringsRepository.forLanguage(AppLanguage.KURDISH_SORANI).onboardingIntroNoticeBody
+        )
     }
 
     @Test
