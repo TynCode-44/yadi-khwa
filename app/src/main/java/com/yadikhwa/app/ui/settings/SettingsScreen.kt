@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AppBlocking
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
@@ -357,6 +358,16 @@ fun SettingsScreen(
 
         // Exclusions & Battery Protection
         SectionHeader(title = strings.exclusionsAndProtectionSection)
+
+        BentoCard {
+            SettingsSwitchRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = strings.dailyCheckInTitle,
+                subtitle = strings.dailyCheckInDesc,
+                checked = settings.dailyCheckInEnabled,
+                onCheckedChange = viewModel::setDailyCheckInEnabled
+            )
+        }
 
         BentoCard(onClick = { showExclusionSheet = true }) {
             Row(

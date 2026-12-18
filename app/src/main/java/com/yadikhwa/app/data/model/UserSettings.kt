@@ -24,6 +24,7 @@ data class UserSettings(
     val outputMode: ZikrOutputMode = ZikrOutputMode.BOTH,
     val onboardingCompleted: Boolean = false,
     val honorAppLaunchConfirmed: Boolean = false,
+    val dailyCheckInEnabled: Boolean = true,
     val cooldownSeconds: Int = 0,
     val disabledZikrIds: Set<String> = emptySet(),
     val starredZikrIds: Set<String> = emptySet(),

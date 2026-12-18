@@ -1,9 +1,11 @@
 package com.yadikhwa.app
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -24,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yadikhwa.app.service.NotificationHelper
 import com.yadikhwa.app.service.ZikrForegroundService
 import com.yadikhwa.app.ui.navigation.YadiKhwaRoot
 import com.yadikhwa.app.ui.onboarding.PermissionOnboardingScreen
@@ -38,8 +41,23 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) {
+    ) { granted ->
+        if (!granted &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            // System permanently suppressed the dialog (e.g. after two denials); open settings so user isn't stuck.
+            openNotificationSettingsSafely()
+        }
         onPermissionResultCallback?.invoke()
+    }
+
+    private fun openNotificationSettingsSafely() {
+        runCatching {
+            startActivity(PermissionHelper.createNotificationSettingsIntent(this))
+        }.onFailure {
+            PermissionHelper.openAppDetailsSettings(this)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +85,11 @@ class MainActivity : ComponentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         permissionStatus = PermissionHelper.checkStatus(this@MainActivity)
+                        NotificationHelper.cancelCheckInNotifications(this@MainActivity)
+                        NotificationHelper.cancelStoppedRecoveryNotification(this@MainActivity)
+                        coroutineScope.launch {
+                            runCatching { repository.preferences.recordAppOpened() }
+                        }
                         val latest = settingsOrNull
                         if (latest != null && latest.onboardingCompleted && !latest.servicePaused) {
                             ZikrForegroundService.syncOrStart(this@MainActivity)
@@ -77,8 +100,11 @@ class MainActivity : ComponentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
-            onPermissionResultCallback = {
-                permissionStatus = PermissionHelper.checkStatus(this@MainActivity)
+            DisposableEffect(Unit) {
+                onPermissionResultCallback = {
+                    permissionStatus = PermissionHelper.checkStatus(this@MainActivity)
+                }
+                onDispose { onPermissionResultCallback = null }
             }
 
             val settings = settingsOrNull
@@ -97,14 +123,17 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val requestNotifAction: () -> Unit = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        if (!PermissionHelper.hasNotificationPermission(this@MainActivity)) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            runCatching {
-                                startActivity(PermissionHelper.createNotificationSettingsIntent(this@MainActivity))
-                            }
-                        }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !PermissionHelper.hasNotificationPermission(this@MainActivity) &&
+                        ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        // Permission already granted (or pre-Android 13) but notifications are switched off.
+                        openNotificationSettingsSafely()
                     }
                 }
 

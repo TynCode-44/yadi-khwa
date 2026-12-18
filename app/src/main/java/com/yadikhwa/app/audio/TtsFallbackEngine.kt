@@ -48,39 +48,50 @@ class TtsFallbackEngine(context: Context) {
 
             if (!isInitializing) {
                 isInitializing = true
-                tts = TextToSpeech(appContext) { status ->
-                    mainHandler.post {
-                        isInitializing = false
-                        val engine = tts
-                        if (status == TextToSpeech.SUCCESS && engine != null) {
-                            configureEngine(engine)
-                            val langResult = engine.setLanguage(Locale.forLanguageTag("ar"))
-                            if (langResult == TextToSpeech.LANG_MISSING_DATA ||
-                                langResult == TextToSpeech.LANG_NOT_SUPPORTED
-                            ) {
+                val created = runCatching {
+                    TextToSpeech(appContext) { status ->
+                        mainHandler.post {
+                            isInitializing = false
+                            val engine = tts
+                            if (status == TextToSpeech.SUCCESS && engine != null) {
+                                configureEngine(engine)
+                                val langResult = engine.setLanguage(Locale.forLanguageTag("ar"))
+                                if (langResult == TextToSpeech.LANG_MISSING_DATA ||
+                                    langResult == TextToSpeech.LANG_NOT_SUPPORTED
+                                ) {
+                                    isReady = false
+                                    val fallback = pendingOnUnavailable
+                                    clearPending()
+                                    shutdownNow()
+                                    fallback?.invoke()
+                                } else {
+                                    isReady = true
+                                    val queuedText = pendingText
+                                    val queuedVol = pendingVolume
+                                    val queuedFallback = pendingOnUnavailable
+                                    clearPending()
+                                    if (queuedText != null && queuedFallback != null) {
+                                        dispatchSpeak(queuedText, queuedVol, queuedFallback)
+                                    }
+                                }
+                            } else {
                                 isReady = false
                                 val fallback = pendingOnUnavailable
                                 clearPending()
                                 shutdownNow()
                                 fallback?.invoke()
-                            } else {
-                                isReady = true
-                                val queuedText = pendingText
-                                val queuedVol = pendingVolume
-                                val queuedFallback = pendingOnUnavailable
-                                clearPending()
-                                if (queuedText != null && queuedFallback != null) {
-                                    dispatchSpeak(queuedText, queuedVol, queuedFallback)
-                                }
                             }
-                        } else {
-                            isReady = false
-                            val fallback = pendingOnUnavailable
-                            clearPending()
-                            shutdownNow()
-                            fallback?.invoke()
                         }
                     }
+                }.getOrNull()
+                if (created == null) {
+                    isInitializing = false
+                    isReady = false
+                    val fallback = pendingOnUnavailable
+                    clearPending()
+                    fallback?.invoke()
+                } else {
+                    tts = created
                 }
             }
         }

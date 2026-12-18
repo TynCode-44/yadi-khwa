@@ -49,6 +49,11 @@ class UserPreferencesStore(private val context: Context) {
         val OUTPUT_MODE = stringPreferencesKey("output_mode")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val HONOR_APP_LAUNCH_CONFIRMED = booleanPreferencesKey("honor_app_launch_confirmed")
+        val DAILY_CHECK_IN_ENABLED = booleanPreferencesKey("daily_check_in_enabled")
+        val LAST_APP_OPENED_MS = longPreferencesKey("last_app_opened_ms")
+        val LAST_SERVICE_HEARTBEAT_MS = longPreferencesKey("last_service_heartbeat_ms")
+        val LAST_DAILY_NOTIF_MS = longPreferencesKey("last_daily_notif_ms")
+        val LAST_INACTIVITY_NOTIF_MS = longPreferencesKey("last_inactivity_notif_ms")
         val COOLDOWN_SECONDS = intPreferencesKey("cooldown_seconds")
         val DISABLED_ZIKR_IDS = stringSetPreferencesKey("disabled_zikr_ids")
         val STARRED_ZIKR_IDS = stringSetPreferencesKey("starred_zikr_ids")
@@ -89,6 +94,7 @@ class UserPreferencesStore(private val context: Context) {
                 outputMode = ZikrOutputMode.fromKey(prefs[Keys.OUTPUT_MODE]),
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
                 honorAppLaunchConfirmed = prefs[Keys.HONOR_APP_LAUNCH_CONFIRMED] ?: false,
+                dailyCheckInEnabled = prefs[Keys.DAILY_CHECK_IN_ENABLED] ?: true,
                 cooldownSeconds = prefs[Keys.COOLDOWN_SECONDS] ?: 0,
                 disabledZikrIds = prefs[Keys.DISABLED_ZIKR_IDS] ?: defaultDisabledLongIds,
                 starredZikrIds = prefs[Keys.STARRED_ZIKR_IDS] ?: emptySet(),
@@ -195,13 +201,56 @@ class UserPreferencesStore(private val context: Context) {
         context.yadiKhwaDataStore.edit { it[Keys.HONOR_APP_LAUNCH_CONFIRMED] = confirmed }
     }
 
+    suspend fun setDailyCheckInEnabled(enabled: Boolean) {
+        context.yadiKhwaDataStore.edit { it[Keys.DAILY_CHECK_IN_ENABLED] = enabled }
+    }
+
+    suspend fun getReminderActivityState(): ReminderActivityState {
+        val prefs = context.yadiKhwaDataStore.data
+            .catch { ex -> if (ex is IOException) emit(emptyPreferences()) else throw ex }
+            .first()
+        return ReminderActivityState(
+            lastAppOpenedMs = prefs[Keys.LAST_APP_OPENED_MS] ?: 0L,
+            lastServiceHeartbeatMs = prefs[Keys.LAST_SERVICE_HEARTBEAT_MS] ?: 0L,
+            lastDailyNotifMs = prefs[Keys.LAST_DAILY_NOTIF_MS] ?: 0L,
+            lastInactivityNotifMs = prefs[Keys.LAST_INACTIVITY_NOTIF_MS] ?: 0L
+        )
+    }
+
+    suspend fun recordAppOpened(nowMs: Long = System.currentTimeMillis()) {
+        context.yadiKhwaDataStore.edit { prefs ->
+            val prev = prefs[Keys.LAST_APP_OPENED_MS] ?: 0L
+            if (prev == 0L || nowMs < prev || (nowMs - prev) >= APP_OPEN_THROTTLE_MS) {
+                prefs[Keys.LAST_APP_OPENED_MS] = nowMs
+            }
+        }
+    }
+
+    suspend fun recordServiceHeartbeat(nowMs: Long = System.currentTimeMillis()) {
+        context.yadiKhwaDataStore.edit { prefs ->
+            val prev = prefs[Keys.LAST_SERVICE_HEARTBEAT_MS] ?: 0L
+            if (prev == 0L || nowMs < prev || (nowMs - prev) >= HEARTBEAT_THROTTLE_MS) {
+                prefs[Keys.LAST_SERVICE_HEARTBEAT_MS] = nowMs
+            }
+        }
+    }
+
+    suspend fun recordDailyNotifSent(nowMs: Long = System.currentTimeMillis()) {
+        context.yadiKhwaDataStore.edit { it[Keys.LAST_DAILY_NOTIF_MS] = nowMs }
+    }
+
+    suspend fun recordInactivityNotifSent(nowMs: Long = System.currentTimeMillis()) {
+        context.yadiKhwaDataStore.edit { it[Keys.LAST_INACTIVITY_NOTIF_MS] = nowMs }
+    }
+
     suspend fun setCooldownSeconds(seconds: Int) {
         context.yadiKhwaDataStore.edit { it[Keys.COOLDOWN_SECONDS] = seconds }
     }
 
     suspend fun setZikrEnabled(zikrId: String, enabled: Boolean) {
         context.yadiKhwaDataStore.edit { prefs ->
-            val current = prefs[Keys.DISABLED_ZIKR_IDS]?.toMutableSet() ?: mutableSetOf()
+            val current = prefs[Keys.DISABLED_ZIKR_IDS]?.toMutableSet()
+                ?: defaultDisabledLongIds.toMutableSet()
             if (enabled) current.remove(zikrId) else current.add(zikrId)
             prefs[Keys.DISABLED_ZIKR_IDS] = current
         }
@@ -243,4 +292,16 @@ class UserPreferencesStore(private val context: Context) {
             prefs[Keys.EXCLUDED_PACKAGES] = current
         }
     }
+
+    companion object {
+        private const val APP_OPEN_THROTTLE_MS = 15L * 60L * 1_000L
+        private const val HEARTBEAT_THROTTLE_MS = 10L * 60L * 1_000L
+    }
 }
+
+data class ReminderActivityState(
+    val lastAppOpenedMs: Long = 0L,
+    val lastServiceHeartbeatMs: Long = 0L,
+    val lastDailyNotifMs: Long = 0L,
+    val lastInactivityNotifMs: Long = 0L
+)

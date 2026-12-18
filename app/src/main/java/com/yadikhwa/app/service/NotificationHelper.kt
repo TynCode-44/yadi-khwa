@@ -16,8 +16,11 @@ import com.yadikhwa.app.util.PermissionHelper
 object NotificationHelper {
 
     const val CHANNEL_ID = "zikr_guardian_channel"
+    const val REMINDERS_CHANNEL_ID = "zikr_checkin_reminders_channel"
     const val NOTIFICATION_ID = 1001
     const val RECOVERY_NOTIFICATION_ID = 1002
+    const val DAILY_CHECK_IN_NOTIFICATION_ID = 1003
+    const val INACTIVITY_ALERT_NOTIFICATION_ID = 1004
 
     fun ensureChannel(context: Context, language: AppLanguage) {
         val strings = StringsRepository.forLanguage(language)
@@ -32,6 +35,20 @@ object NotificationHelper {
             enableLights(false)
             enableVibration(false)
             setSound(null, null)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    fun ensureCheckInChannel(context: Context, language: AppLanguage) {
+        val strings = StringsRepository.forLanguage(language)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            REMINDERS_CHANNEL_ID,
+            strings.notifCheckInChannelName,
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = strings.notifCheckInChannelDesc
+            setShowBadge(true)
         }
         manager.createNotificationChannel(channel)
     }
@@ -147,5 +164,81 @@ object NotificationHelper {
     fun cancelStoppedRecoveryNotification(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         runCatching { manager.cancel(RECOVERY_NOTIFICATION_ID) }
+    }
+
+    fun showDailyCheckInNotification(
+        context: Context,
+        language: AppLanguage
+    ) {
+        if (!PermissionHelper.hasNotificationPermission(context)) return
+        ensureCheckInChannel(context, language)
+        val strings = StringsRepository.forLanguage(language)
+        postOpenAppReminder(
+            context = context,
+            notificationId = DAILY_CHECK_IN_NOTIFICATION_ID,
+            requestCode = 5,
+            title = strings.notifDailyCheckInTitle,
+            body = strings.notifDailyCheckInBody,
+            actionLabel = strings.notifOpenAppAction
+        )
+    }
+
+    fun showInactivityAlertNotification(
+        context: Context,
+        language: AppLanguage
+    ) {
+        if (!PermissionHelper.hasNotificationPermission(context)) return
+        ensureCheckInChannel(context, language)
+        val strings = StringsRepository.forLanguage(language)
+        postOpenAppReminder(
+            context = context,
+            notificationId = INACTIVITY_ALERT_NOTIFICATION_ID,
+            requestCode = 6,
+            title = strings.notifInactivityTitle,
+            body = strings.notifInactivityBody,
+            actionLabel = strings.notifOpenAppAction
+        )
+    }
+
+    fun cancelCheckInNotifications(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        runCatching { manager.cancel(DAILY_CHECK_IN_NOTIFICATION_ID) }
+        runCatching { manager.cancel(INACTIVITY_ALERT_NOTIFICATION_ID) }
+    }
+
+    private fun postOpenAppReminder(
+        context: Context,
+        notificationId: Int,
+        requestCode: Int,
+        title: String,
+        body: String,
+        actionLabel: String
+    ) {
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context,
+            requestCode,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_zikr)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openPendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .addAction(0, actionLabel, openPendingIntent)
+            .build()
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        runCatching { manager.notify(notificationId, notification) }
     }
 }

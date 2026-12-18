@@ -302,6 +302,7 @@ class BannerOverlayView(
         cardContainer.alpha = 1f
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     fun disableTouchHandling() {
         cardContainer.setOnTouchListener(null)
         isClickable = false

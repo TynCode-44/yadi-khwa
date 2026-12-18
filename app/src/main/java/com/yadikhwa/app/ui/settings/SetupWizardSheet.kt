@@ -190,13 +190,7 @@ fun SetupWizardSheet(
                 description = strings.permNotifDesc,
                 icon = Icons.Rounded.Notifications,
                 isGranted = permissionStatus.hasNotifications,
-                onGrant = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        onRequestNotificationPermission()
-                    } else {
-                        context.startActivity(PermissionHelper.createNotificationSettingsIntent(context))
-                    }
-                }
+                onGrant = onRequestNotificationPermission
             )
 
             PermissionStepRow(

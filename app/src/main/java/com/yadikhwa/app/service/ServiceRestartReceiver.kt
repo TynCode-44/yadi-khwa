@@ -35,7 +35,16 @@ class ServiceRestartReceiver : BroadcastReceiver() {
                 val settings = withTimeoutOrNull(3_500L) {
                     runCatching { app.container.repository.getSettingsSnapshot() }.getOrNull()
                 }
-                if (settings == null || !settings.onboardingCompleted) {
+                if (settings == null) {
+                    // Storage was slow/unavailable: keep the heartbeat chain alive so we retry later,
+                    // and try to heal the service anyway.
+                    if (action == ACTION_KEEPALIVE_PULSE || action == ACTION_IMMEDIATE_RESTART) {
+                        ServiceKeepAliveScheduler.schedulePeriodicPulse(app)
+                        ZikrForegroundService.ensureAliveFromBackground(context = app)
+                    }
+                    return@launch
+                }
+                if (!settings.onboardingCompleted) {
                     return@launch
                 }
 
@@ -62,9 +71,17 @@ class ServiceRestartReceiver : BroadcastReceiver() {
 
                 ServiceKeepAliveScheduler.schedulePeriodicPulse(app)
                 ServiceWatchdogWorker.schedulePeriodic(app)
-                ZikrForegroundService.ensureAliveFromBackground(
+                val wasDead = ZikrForegroundService.peekActiveInstance() == null ||
+                    !ZikrForegroundService.isRunning
+                val isHealthy = ZikrForegroundService.ensureAliveFromBackground(
                     context = app,
                     language = settings.language
+                )
+                DailyCheckInEvaluator.checkAndNotifyIfNeeded(
+                    app = app,
+                    settings = settings,
+                    isServiceHealthyNow = isHealthy,
+                    wasServiceDeadBeforeCheck = wasDead
                 )
             } finally {
                 runCatching { pendingResult.finish() }

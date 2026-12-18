@@ -10,6 +10,9 @@
 
 # BroadcastReceivers and Services declared in AndroidManifest.xml
 -keep class com.yadikhwa.app.service.ZikrForegroundService { *; }
+-keep class com.yadikhwa.app.service.KeepAliveWatcherService { *; }
+-keep class com.yadikhwa.app.service.ZikrQuickTileService { *; }
+-keep class com.yadikhwa.app.service.ServiceRestartReceiver { *; }
 -keep class com.yadikhwa.app.service.BootAndUpdateReceiver { *; }
 
 # Preserve Kotlin coroutines & DataStore cleanly

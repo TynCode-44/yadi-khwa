@@ -33,6 +33,8 @@ class ZikrForegroundService : Service() {
 
     @Volatile
     private var currentSettings: UserSettings = UserSettings()
+    @Volatile
+    private var isForegroundPromoted: Boolean = false
     private var lastNotifLang: AppLanguage = currentSettings.language
     private var lastNotifPaused: Boolean = currentSettings.servicePaused
     private var isBoundToWatcher: Boolean = false
@@ -66,10 +68,10 @@ class ZikrForegroundService : Service() {
         lastNotifLang = initialSettings.language
         lastNotifPaused = initialSettings.servicePaused
 
-        if (!startAsSpecialUseForeground(initialSettings)) {
-            stopSelf()
-            return
-        }
+        // Do NOT stop/return here if promotion to foreground fails (e.g. the service was created by a
+        // bind from the :watcher process while the app is in the background). Track promotion state so
+        // the next startSafely()/ensureAliveFromBackground() still promotes via startForegroundService().
+        isForegroundPromoted = startAsSpecialUseForeground(initialSettings)
 
         ServiceKeepAliveScheduler.schedulePeriodicPulse(applicationContext)
         ServiceWatchdogWorker.schedulePeriodic(applicationContext)
@@ -78,6 +80,7 @@ class ZikrForegroundService : Service() {
         app.container.detectionRuntime.attachForegroundService(this) { updatedSettings ->
             onRuntimeSettingsUpdated(updatedSettings)
         }
+        recordHeartbeatAsync()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -85,9 +88,11 @@ class ZikrForegroundService : Service() {
         ServiceKeepAliveScheduler.cancelImmediateAlarms(this)
 
         if (!startAsSpecialUseForeground(currentSettings)) {
+            isForegroundPromoted = false
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        isForegroundPromoted = true
 
         if (!currentSettings.servicePaused) {
             ensureCompanionWatcherBound()
@@ -157,6 +162,7 @@ class ZikrForegroundService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        isForegroundPromoted = false
         if (activeInstance === this) {
             activeInstance = null
         }
@@ -188,15 +194,24 @@ class ZikrForegroundService : Service() {
         NotificationHelper.cancelStoppedRecoveryNotification(this)
         if (!currentSettings.servicePaused) {
             ensureCompanionWatcherBound()
+            recordHeartbeatAsync()
         }
         app.container.detectionRuntime.requestHealthSync()
+    }
+
+    private fun recordHeartbeatAsync() {
+        serviceScope.launch(Dispatchers.IO) {
+            runCatching { app.container.repository.preferences.recordServiceHeartbeat() }
+        }
     }
 
     internal fun restoreOngoingNotification() {
         serviceScope.launch {
             val latest = app.container.detectionRuntime.currentSettings
             currentSettings = latest
-            if (!startAsSpecialUseForeground(latest)) {
+            if (startAsSpecialUseForeground(latest)) {
+                isForegroundPromoted = true
+            } else {
                 refreshNotification(latest)
             }
         }
@@ -285,7 +300,7 @@ class ZikrForegroundService : Service() {
             language: AppLanguage = AppLanguage.KURDISH_SORANI
         ): Boolean {
             val running = activeInstance
-            if (running != null && isRunning) {
+            if (running != null && isRunning && running.isForegroundPromoted) {
                 running.performHealthSync()
                 return true
             }
@@ -304,7 +319,9 @@ class ZikrForegroundService : Service() {
             extraZikrId: String? = null
         ): Boolean {
             val running = activeInstance
-            if (running != null && isRunning && action == ACTION_START_OR_SYNC && extraZikrId == null) {
+            if (running != null && isRunning && running.isForegroundPromoted &&
+                action == ACTION_START_OR_SYNC && extraZikrId == null
+            ) {
                 running.performHealthSync()
                 return true
             }
@@ -316,7 +333,7 @@ class ZikrForegroundService : Service() {
                 }
             }
 
-            if (running != null && isRunning) {
+            if (running != null && isRunning && running.isForegroundPromoted) {
                 val delivered = runCatching { context.startService(intent) != null }.getOrDefault(false)
                 if (delivered) return true
             }

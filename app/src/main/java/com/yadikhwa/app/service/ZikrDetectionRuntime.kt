@@ -569,6 +569,7 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
                         triggerType = triggerType,
                         packageName = packageName
                     )
+                    app.container.repository.preferences.recordServiceHeartbeat()
                 }
             }
         }

@@ -13,6 +13,7 @@ import com.yadikhwa.app.data.model.UserSettings
 import com.yadikhwa.app.data.model.ZikrOutputMode
 import com.yadikhwa.app.data.repository.ZikrRepository
 import com.yadikhwa.app.i18n.AppLanguage
+import com.yadikhwa.app.service.NotificationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,6 +84,15 @@ class SettingsViewModel(
 
     fun setCooldownSeconds(seconds: Int) {
         viewModelScope.launch { repository.preferences.setCooldownSeconds(seconds) }
+    }
+
+    fun setDailyCheckInEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.preferences.setDailyCheckInEnabled(enabled)
+            if (!enabled) {
+                NotificationHelper.cancelCheckInNotifications(application)
+            }
+        }
     }
 
     fun toggleExcludedPackage(packageName: String, exclude: Boolean) {

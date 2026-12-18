@@ -51,9 +51,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,12 +121,25 @@ fun PermissionOnboardingScreen(
     val strings = LocalAppStrings.current
     val context = LocalContext.current
 
-    var hasChosenLanguage by remember { mutableStateOf(false) }
-    var hasConfirmedIntroNotice by remember { mutableStateOf(false) }
-    var currentStep by remember { mutableIntStateOf(0) }
-    val openedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
-    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
-    var showTapFirstHint by remember { mutableStateOf(false) }
+    var hasChosenLanguage by rememberSaveable { mutableStateOf(false) }
+    var hasConfirmedIntroNotice by rememberSaveable { mutableStateOf(false) }
+    var currentStep by rememberSaveable { mutableIntStateOf(0) }
+    var openedStepsMask by rememberSaveable { mutableIntStateOf(0) }
+    var checkedStepsMask by rememberSaveable { mutableIntStateOf(0) }
+    var showTapFirstHint by rememberSaveable { mutableStateOf(false) }
+
+    fun isStepOpened(index: Int): Boolean = (openedStepsMask and (1 shl index)) != 0
+    fun markStepOpened(index: Int) {
+        openedStepsMask = openedStepsMask or (1 shl index)
+    }
+    fun isStepCheckedAt(index: Int): Boolean = (checkedStepsMask and (1 shl index)) != 0
+    fun setStepChecked(index: Int, checked: Boolean) {
+        checkedStepsMask = if (checked) {
+            checkedStepsMask or (1 shl index)
+        } else {
+            checkedStepsMask and (1 shl index).inv()
+        }
+    }
 
     if (!hasChosenLanguage) {
         LanguageSelectionStep(
@@ -194,19 +206,7 @@ fun PermissionOnboardingScreen(
             isGranted = permissionStatus.hasNotifications,
             agreementLabel = strings.onboardingCheckAgree,
             buttonLabel = strings.onboardingOpenSettingsBtn,
-            openSettings = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    onRequestNotificationPermission()
-                } else {
-                    runCatching {
-                        context.startActivity(PermissionHelper.createNotificationSettingsIntent(context))
-                    }.onFailure {
-                        runCatching {
-                            context.startActivity(PermissionHelper.createAppDetailsIntent(context))
-                        }
-                    }
-                }
-            }
+            openSettings = onRequestNotificationPermission
         ),
         OnboardingStepSpec(
             title = strings.permBatteryTitle,
@@ -232,13 +232,14 @@ fun PermissionOnboardingScreen(
         )
     )
 
-    val step = specs[currentStep]
-    val canConfirmStep = step.isGranted || openedSteps[currentStep]
-    val isStepChecked = checkedSteps[currentStep]
+    val safeStep = currentStep.coerceIn(0, TOTAL_STEPS - 1)
+    val step = specs[safeStep]
+    val canConfirmStep = step.isGranted || isStepOpened(safeStep)
+    val isStepChecked = isStepCheckedAt(safeStep)
 
-    LaunchedEffect(currentStep, step.hasSystemStatusCheck, step.isGranted) {
+    LaunchedEffect(safeStep, step.hasSystemStatusCheck, step.isGranted) {
         if (step.hasSystemStatusCheck && step.isGranted) {
-            checkedSteps[currentStep] = true
+            setStepChecked(safeStep, true)
             showTapFirstHint = false
         }
     }
@@ -412,7 +413,7 @@ fun PermissionOnboardingScreen(
                     // Open direct system / OEM settings button
                     Button(
                         onClick = {
-                            openedSteps[currentStep] = true
+                            markStepOpened(safeStep)
                             showTapFirstHint = false
                             step.openSettings()
                         },
@@ -446,7 +447,7 @@ fun PermissionOnboardingScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .clickable {
                             if (canConfirmStep) {
-                                checkedSteps[currentStep] = !checkedSteps[currentStep]
+                                setStepChecked(safeStep, !isStepChecked)
                                 showTapFirstHint = false
                             } else {
                                 showTapFirstHint = true
@@ -469,7 +470,7 @@ fun PermissionOnboardingScreen(
                                 checked = isStepChecked,
                                 onCheckedChange = { checked ->
                                     if (canConfirmStep) {
-                                        checkedSteps[currentStep] = checked
+                                        setStepChecked(safeStep, checked)
                                         showTapFirstHint = false
                                     } else {
                                         showTapFirstHint = true
@@ -536,8 +537,8 @@ fun PermissionOnboardingScreen(
                             showTapFirstHint = false
                         } else {
                             val honorDone = permissionStatus.isHonorOrHuaweiDevice &&
-                                openedSteps[TOTAL_STEPS - 1] &&
-                                checkedSteps[TOTAL_STEPS - 1]
+                                isStepOpened(TOTAL_STEPS - 1) &&
+                                isStepCheckedAt(TOTAL_STEPS - 1)
                             onCompleteOnboarding(honorDone)
                         }
                     },

@@ -143,8 +143,11 @@ fun HomeScreen(
                             contentColor = if (settings.servicePaused) TerracottaErr else SageSuccess,
                             borderColor = if (settings.servicePaused) TerracottaErr.copy(alpha = 0.25f) else SageSuccess.copy(alpha = 0.25f),
                             onClick = {
+                                val willResume = settings.servicePaused
                                 viewModel.toggleServicePaused()
-                                ZikrForegroundService.startSafely(context)
+                                if (willResume) {
+                                    ZikrForegroundService.startSafely(context)
+                                }
                             }
                         )
                     }

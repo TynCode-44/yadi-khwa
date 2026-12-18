@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 data class PermissionStatus(
@@ -73,18 +74,22 @@ object PermissionHelper {
                 context.packageName
             )
         }
-        return mode == AppOpsManager.MODE_ALLOWED
+        // Some OEM ROMs report MODE_DEFAULT even after the user granted Usage Access; in that case the
+        // runtime permission state is the source of truth.
+        return if (mode == AppOpsManager.MODE_DEFAULT) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.PACKAGE_USAGE_STATS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            mode == AppOpsManager.MODE_ALLOWED
+        }
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
+        // areNotificationsEnabled() covers both the Android 13+ runtime permission AND the user turning
+        // notifications off for the app (or its channel group) in system settings.
+        return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {

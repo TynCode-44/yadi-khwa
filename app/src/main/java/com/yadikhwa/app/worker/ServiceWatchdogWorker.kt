@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.yadikhwa.app.YadiKhwaApp
 import com.yadikhwa.app.i18n.AppLanguage
+import com.yadikhwa.app.service.DailyCheckInEvaluator
 import com.yadikhwa.app.service.NotificationHelper
 import com.yadikhwa.app.service.ServiceKeepAliveScheduler
 import com.yadikhwa.app.service.ZikrForegroundService
@@ -36,12 +37,21 @@ class ServiceWatchdogWorker(
 
         if (!settings.servicePaused) {
             ServiceKeepAliveScheduler.schedulePeriodicPulse(applicationContext)
-            ZikrForegroundService.ensureAliveFromBackground(
+            val wasDead = ZikrForegroundService.peekActiveInstance() == null ||
+                !ZikrForegroundService.isRunning
+            val isHealthy = ZikrForegroundService.ensureAliveFromBackground(
                 context = applicationContext,
                 language = settings.language
             )
+            DailyCheckInEvaluator.checkAndNotifyIfNeeded(
+                app = app,
+                settings = settings,
+                isServiceHealthyNow = isHealthy,
+                wasServiceDeadBeforeCheck = wasDead
+            )
         } else {
             ServiceKeepAliveScheduler.cancelAll(applicationContext)
+            NotificationHelper.cancelCheckInNotifications(applicationContext)
         }
         return Result.success()
     }
