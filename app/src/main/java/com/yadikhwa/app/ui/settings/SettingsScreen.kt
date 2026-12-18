@@ -250,7 +250,7 @@ fun SettingsScreen(
 
                 OutlinedButton(
                     onClick = {
-                        if (!permissionStatus.hasOverlay && !permissionStatus.hasAccessibility) {
+                        if (!permissionStatus.hasOverlay) {
                             Toast.makeText(context, strings.testMissingOverlayToast, Toast.LENGTH_SHORT).show()
                             onOpenSetupWizard()
                         } else {

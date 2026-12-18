@@ -3,5 +3,4 @@
     <string name="app_name">يادي خوا</string>
     <string name="fgs_channel_name">يادي خوا — خدمة الأذكار</string>
     <string name="fgs_channel_desc">إشعار صامت لاستمرار التذكير بالأذكار</string>
-    <string name="accessibility_service_desc">يستخدم يادي خوا هذه الخدمة فقط لإبقاء التذكير بالأذكار نشطاً بعد إغلاق التطبيق واكتشاف فتح التطبيقات لعرض بانر الذكر، ولا يقرأ أي نصوص أو بيانات شخصية على الشاشة.</string>
 </resources>

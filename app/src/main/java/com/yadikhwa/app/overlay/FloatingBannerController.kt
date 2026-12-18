@@ -1,6 +1,5 @@
 package com.yadikhwa.app.overlay
 
-import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -23,9 +22,6 @@ class FloatingBannerController(private val context: Context) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    @Volatile
-    private var accessibilityServiceRef: AccessibilityService? = null
-
     private var cachedOverlayContext: Context? = null
     private val attachedViews = LinkedHashSet<BannerOverlayView>()
     private val viewManagers = IdentityHashMap<BannerOverlayView, WindowManager>()
@@ -33,28 +29,13 @@ class FloatingBannerController(private val context: Context) {
     private var activeWindowManager: WindowManager? = null
     private var activeParams: WindowManager.LayoutParams? = null
     private var activeStyle: BannerStyle? = null
-    private var activeWindowType: Int = 0
     private var activeScreenWidthPx: Int = 0
     private var isDismissing: Boolean = false
     private var dismissRunnable: Runnable? = null
     private var forceDetachRunnable: Runnable? = null
     private var lastDismissAnimMs: Long = 200L
 
-    fun attachAccessibilityService(service: AccessibilityService?) {
-        val previous = accessibilityServiceRef
-        accessibilityServiceRef = service
-        if (service == null && previous != null) {
-            mainHandler.post {
-                if (activeWindowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) {
-                    cancelScheduledRunnables()
-                    detachAllViews()
-                }
-            }
-        }
-    }
-
-    fun canShowOverlay(): Boolean =
-        accessibilityServiceRef != null || Settings.canDrawOverlays(appContext)
+    fun canShowOverlay(): Boolean = Settings.canDrawOverlays(appContext)
 
     private fun getOverlayWindowContext(forceRefresh: Boolean = false): Context {
         if (!forceRefresh) {
@@ -91,9 +72,7 @@ class FloatingBannerController(private val context: Context) {
         style: BannerStyle = BannerStyle.FULL_TOP
     ) {
         mainHandler.post {
-            val a11yService = accessibilityServiceRef
-            val hasAppOverlay = Settings.canDrawOverlays(appContext)
-            if (a11yService == null && !hasAppOverlay) {
+            if (!canShowOverlay()) {
                 detachAllViews()
                 return@post
             }
@@ -103,14 +82,9 @@ class FloatingBannerController(private val context: Context) {
             val enterAnimMs = if (safeDuration < 1000L) 130L else 240L
             lastDismissAnimMs = if (safeDuration < 1000L) 120L else 200L
 
-            val preferredWindowType = if (a11yService != null) {
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-            } else {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            }
-            val preferredCtx: Context = a11yService ?: getOverlayWindowContext()
-            val preferredWm = windowManagerFor(preferredCtx)
-            val screenWidthPx = getCurrentScreenWidthPx(preferredWm, preferredCtx)
+            val overlayCtx = getOverlayWindowContext()
+            val overlayWm = windowManagerFor(overlayCtx)
+            val screenWidthPx = getCurrentScreenWidthPx(overlayWm, overlayCtx)
 
             val view = activeView
             val existingWm = activeWindowManager
@@ -120,7 +94,6 @@ class FloatingBannerController(private val context: Context) {
                 !isDismissing &&
                 view.isAttachedToWindow &&
                 activeStyle == style &&
-                activeWindowType == preferredWindowType &&
                 activeScreenWidthPx == screenWidthPx &&
                 params != null
             ) {
@@ -138,43 +111,9 @@ class FloatingBannerController(private val context: Context) {
 
             detachAllViews()
 
-            // 1. Prefer TYPE_ACCESSIBILITY_OVERLAY when AccessibilityService is bound by system_server
-            if (a11yService != null) {
-                val a11yWm = windowManagerFor(a11yService)
-                val a11yWidth = getCurrentScreenWidthPx(a11yWm, a11yService)
-                val a11yParams = buildLayoutParams(
-                    style = style,
-                    windowType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    screenWidthPx = a11yWidth,
-                    overlayCtx = a11yService,
-                    windowManager = a11yWm
-                )
-                if (tryAttachBanner(
-                        overlayCtx = a11yService,
-                        windowManager = a11yWm,
-                        params = a11yParams,
-                        windowType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                        promptText = promptText,
-                        style = style,
-                        screenWidthPx = a11yWidth,
-                        enterAnimMs = enterAnimMs,
-                        safeDuration = safeDuration
-                    )
-                ) {
-                    return@post
-                }
-            }
-
-            // 2. Fallback to TYPE_APPLICATION_OVERLAY
-            if (!hasAppOverlay) return@post
-
-            val overlayCtx = getOverlayWindowContext()
-            val overlayWm = windowManagerFor(overlayCtx)
-            val overlayWidth = getCurrentScreenWidthPx(overlayWm, overlayCtx)
             val appParams = buildLayoutParams(
                 style = style,
-                windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                screenWidthPx = overlayWidth,
+                screenWidthPx = screenWidthPx,
                 overlayCtx = overlayCtx,
                 windowManager = overlayWm
             )
@@ -183,10 +122,9 @@ class FloatingBannerController(private val context: Context) {
                     overlayCtx = overlayCtx,
                     windowManager = overlayWm,
                     params = appParams,
-                    windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     promptText = promptText,
                     style = style,
-                    screenWidthPx = overlayWidth,
+                    screenWidthPx = screenWidthPx,
                     enterAnimMs = enterAnimMs,
                     safeDuration = safeDuration
                 )
@@ -196,7 +134,6 @@ class FloatingBannerController(private val context: Context) {
                 val refreshedWidth = getCurrentScreenWidthPx(refreshedWm, refreshedCtx)
                 val retryParams = buildLayoutParams(
                     style = style,
-                    windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     screenWidthPx = refreshedWidth,
                     overlayCtx = refreshedCtx,
                     windowManager = refreshedWm
@@ -205,7 +142,6 @@ class FloatingBannerController(private val context: Context) {
                     overlayCtx = refreshedCtx,
                     windowManager = refreshedWm,
                     params = retryParams,
-                    windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     promptText = promptText,
                     style = style,
                     screenWidthPx = refreshedWidth,
@@ -219,7 +155,6 @@ class FloatingBannerController(private val context: Context) {
     @SuppressLint("RtlHardcoded")
     private fun buildLayoutParams(
         style: BannerStyle,
-        windowType: Int,
         screenWidthPx: Int,
         overlayCtx: Context,
         windowManager: WindowManager
@@ -239,7 +174,7 @@ class FloatingBannerController(private val context: Context) {
         return WindowManager.LayoutParams(
             layoutWidth,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            windowType,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -258,7 +193,6 @@ class FloatingBannerController(private val context: Context) {
         overlayCtx: Context,
         windowManager: WindowManager,
         params: WindowManager.LayoutParams,
-        windowType: Int,
         promptText: String,
         style: BannerStyle,
         screenWidthPx: Int,
@@ -283,7 +217,6 @@ class FloatingBannerController(private val context: Context) {
             activeWindowManager = windowManager
             activeParams = params
             activeStyle = style
-            activeWindowType = windowType
             activeScreenWidthPx = screenWidthPx
             isDismissing = false
             if (ValueAnimator.areAnimatorsEnabled()) {
@@ -384,7 +317,6 @@ class FloatingBannerController(private val context: Context) {
             activeWindowManager = null
             activeParams = null
             activeStyle = null
-            activeWindowType = 0
             activeScreenWidthPx = 0
             isDismissing = false
         }
@@ -399,7 +331,6 @@ class FloatingBannerController(private val context: Context) {
         activeWindowManager = null
         activeParams = null
         activeStyle = null
-        activeWindowType = 0
         activeScreenWidthPx = 0
         isDismissing = false
     }

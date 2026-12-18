@@ -54,44 +54,6 @@ class AppUsageDetector(
         }
     }
 
-    /**
-     * Real-time event path invoked directly by ZikrAccessibilityService on TYPE_WINDOW_STATE_CHANGED.
-     * Shares foreground-package tracking with UsageStats polling so events never double-fire.
-     */
-    @Synchronized
-    fun onRealtimeWindowPackageObserved(
-        packageName: String?,
-        className: String?,
-        nowMs: Long,
-        userExcludedPackages: Set<String>
-    ): String? {
-        if (packageName.isNullOrBlank()) return null
-        val elapsedNow = elapsedRealtimeProvider()
-        lastPollWallTimeMs = nowMs
-        lastPollElapsedMs = elapsedNow
-
-        if (hasClockMovedBackwards(nowMs, lastProcessedEventTimeMs, sessionStartTimeMs)) {
-            val healedBase = nowMs - SLIDING_WINDOW_MS
-            sessionStartTimeMs = healedBase
-            lastProcessedEventTimeMs = healedBase
-        }
-
-        refreshCachedSystemPackagesIfNeeded(elapsedNow, force = false)
-
-        val result = processPackageCandidate(
-            pkg = packageName,
-            className = className,
-            eventTimeMs = nowMs,
-            elapsedNow = elapsedNow,
-            userExcludedPackages = userExcludedPackages,
-            isAccessibilityEvent = true
-        )
-        if (result != null && nowMs > lastProcessedEventTimeMs) {
-            lastProcessedEventTimeMs = nowMs
-        }
-        return result
-    }
-
     @Synchronized
     fun pollNewlyOpenedApps(
         nowMs: Long,
@@ -149,11 +111,9 @@ class AppUsageDetector(
 
             val accepted = processPackageCandidate(
                 pkg = pkg,
-                className = event.className,
                 eventTimeMs = event.timeStamp,
                 elapsedNow = elapsedNow,
-                userExcludedPackages = userExcludedPackages,
-                isAccessibilityEvent = false
+                userExcludedPackages = userExcludedPackages
             )
             if (accepted != null) {
                 openedApps.add(accepted)
@@ -167,11 +127,9 @@ class AppUsageDetector(
 
     private fun processPackageCandidate(
         pkg: String,
-        className: String?,
         eventTimeMs: Long,
         elapsedNow: Long,
-        userExcludedPackages: Set<String>,
-        isAccessibilityEvent: Boolean
+        userExcludedPackages: Set<String>
     ): String? {
         var launchers = cachedLauncherPackages ?: emptySet()
         var imes = cachedImePackages ?: emptySet()
@@ -185,25 +143,13 @@ class AppUsageDetector(
                 lastLauncherSeenMs = eventTimeMs
             }
             lastForegroundPackage = null
-            if (isAccessibilityEvent && eventTimeMs > lastProcessedEventTimeMs) {
-                lastProcessedEventTimeMs = eventTimeMs
-            }
             return null
         }
 
-        // Ignore self for counting. For Accessibility window events, ONLY treat actual MainActivity
-        // transitions as foregrounding Yadi Khwa—never our own floating BannerOverlayView window!
+        // Ignore self for counting, while updating lastForegroundPackage so leaving Yadi Khwa stays accurate
         if (pkg == appContext.packageName) {
-            val isOwnOverlayWindow = isAccessibilityEvent &&
-                !className.isNullOrBlank() &&
-                !className.contains("MainActivity")
-            if (!isOwnOverlayWindow) {
-                lastForegroundPackage = pkg
-                packageBeforeLauncher = null
-                if (isAccessibilityEvent && eventTimeMs > lastProcessedEventTimeMs) {
-                    lastProcessedEventTimeMs = eventTimeMs
-                }
-            }
+            lastForegroundPackage = pkg
+            packageBeforeLauncher = null
             return null
         }
 
@@ -237,9 +183,6 @@ class AppUsageDetector(
         if (pkg in userExcludedPackages) {
             lastForegroundPackage = pkg
             packageBeforeLauncher = null
-            if (isAccessibilityEvent && eventTimeMs > lastProcessedEventTimeMs) {
-                lastProcessedEventTimeMs = eventTimeMs
-            }
             return null
         }
 
@@ -366,9 +309,7 @@ class AppUsageDetector(
             "com.google.android.gms",
             "com.google.android.gsf",
             "com.android.permissioncontroller",
-            "com.google.android.permissioncontroller",
             "com.android.packageinstaller",
-            "com.google.android.packageinstaller",
             "com.miui.packageinstaller",
             "com.android.intentresolver"
         )

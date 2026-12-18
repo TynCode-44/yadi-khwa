@@ -129,11 +129,6 @@ data class AppStrings(
     val permNotifDesc: String,
     val permBatteryTitle: String,
     val permBatteryDesc: String,
-    val permAccessibilityTitle: String,
-    val permAccessibilityDesc: String,
-    val restrictedSettingsHint: String,
-    val openAppInfoBtn: String,
-    val onboardingAccessibilitySteps: String,
     val missingPermsBannerTitle: (missingCount: Int) -> String,
     val missingPermsBannerSubtitle: String,
     val honorAppLaunchTitle: String,
@@ -290,11 +285,6 @@ object StringsRepository {
         permNotifDesc = "بۆ بەردەوامبوونی خزمەتگوزارییەکە",
         permBatteryTitle = "بێ سنوورداری پاتری",
         permBatteryDesc = "ڕێگری دەکات لە کوژانەوەی ئەپەکە",
-        permAccessibilityTitle = "کارکردن دوای داخستنی ئەپ (Accessibility)",
-        permAccessibilityDesc = "بۆی دوای داخستنی بەرنامەکە لەکار نەوەستێت",
-        restrictedSettingsHint = "بۆ Android 13+: ئەگەر نووسرا Restricted setting، سەرەتا کرتە لە «زانیاری ئەپ» بکە و لە سێ خاڵی سەرەوە (⋮) بژاردەی Allow restricted settings چالاک بکە.",
-        openAppInfoBtn = "١. زانیاری ئەپ (⋮ Allow restricted)",
-        onboardingAccessibilitySteps = "١. لە Android 13+ ئەگەر قوفڵ بوو (Restricted setting): کرتە لە «زانیاری ئەپ» بکە -> سێ خاڵی سەرەوە (⋮) -> Allow restricted settings.\n٢. کرتە لە کردنەوەی Accessibility بکە -> Installed Apps -> «یادی خوا» چالاک بکە.",
         missingPermsBannerTitle = { n ->
             if (n <= 1) "١ مۆڵەت تەواو نەکراوە — کرتە بکە" else "$n مۆڵەت تەواو نەکراون — کرتە بکە"
         },
@@ -314,7 +304,7 @@ object StringsRepository {
                 manufacturer.contains("samsung", true) ->
                     "لە Samsung: پاتری بکە Unrestricted، مەیخەرە Sleeping apps و لە Recent Apps بژاردەی Keep open چالاک بکە."
                 else ->
-                    "لە بەشی Battery بژاردەی Unrestricted هەڵبژێرە و Accessibility چالاک بکە تا دوای داخستنیش کار بکات."
+                    "لە بەشی Battery Optimization بژاردەی Unrestricted بۆ یادی خوا هەڵبژێرە تا لە پاشبنەمادا نەوەستێت."
             }
         },
         onboardingWelcomeTitle = "ڕێکخستنی مۆڵەتە پێویستەکان",
@@ -472,11 +462,6 @@ object StringsRepository {
         permNotifDesc = "لإبقاء الخدمة نشطة بشفافية",
         permBatteryTitle = "استثناء البطارية",
         permBatteryDesc = "يمنع النظام من إغلاق التطبيق",
-        permAccessibilityTitle = "الاستمرار بعد إغلاق التطبيق (إمكانية الوصول)",
-        permAccessibilityDesc = "حتى لا يتوقف التطبيق عن العمل بعد إغلاقه",
-        restrictedSettingsHint = "لنظام Android 13+: إذا ظهر (إعداد مقيّد / Restricted setting)، اضغط «معلومات التطبيق» أولاً ومن القائمة العلوية (⋮) اختر السماح بالإعدادات المقيّدة.",
-        openAppInfoBtn = "١. معلومات التطبيق (⋮ السماح بالمقيّد)",
-        onboardingAccessibilitySteps = "١. في Android 13+ إذا ظهر إعداد مقيّد: افتح «معلومات التطبيق» -> القائمة العلوية (⋮) -> السماح بالإعدادات المقيّدة.\n٢. افتح إمكانية الوصول -> التطبيقات المثبتة -> فعّل «يادي خوا».",
         missingPermsBannerTitle = { n ->
             if (n <= 1) "صلاحية واحدة ناقصة — اضغط للإكمال" else "$n صلاحيات ناقصة — اضغط للإكمال"
         },
@@ -496,7 +481,7 @@ object StringsRepository {
                 manufacturer.contains("samsung", true) ->
                     "لأجهزة Samsung: اضبط البطارية على (غير مقيد) واختر (إبقاء مفتوحاً / Keep open) في شاشة التطبيقات الحديثة."
                 else ->
-                    "اضبط البطارية على (غير مقيد) وفعّل خدمة إمكانية الوصول ليستمر التطبيق بعد الإغلاق."
+                    "اضبط البطارية على (غير مقيد / Unrestricted) لتطبيق يادي خوا ليستمر بالعمل في الخلفية."
             }
         },
         onboardingWelcomeTitle = "إعداد الصلاحيات المطلوبة",
@@ -654,11 +639,6 @@ object StringsRepository {
         permNotifDesc = "Keeps the reminder service running reliably",
         permBatteryTitle = "Unrestricted Battery",
         permBatteryDesc = "Prevents the system from stopping reminders",
-        permAccessibilityTitle = "Keep Working After Closing (Accessibility)",
-        permAccessibilityDesc = "So the app doesn't stop working after you close it",
-        restrictedSettingsHint = "Android 13+ tip: If Accessibility says 'Restricted setting', tap 'Open App Info' first -> top-right ⋮ menu -> 'Allow restricted settings', then enable Accessibility.",
-        openAppInfoBtn = "1. Open App Info (⋮ Allow Restricted)",
-        onboardingAccessibilitySteps = "1. On Android 13+, if grayed out ('Restricted setting'): tap 'Open App Info' -> top-right ⋮ -> 'Allow restricted settings'.\n2. Tap Open Accessibility -> Installed Apps -> turn 'Yadi Khwa' ON.",
         missingPermsBannerTitle = { n ->
             if (n <= 1) "1 required permission missing — tap to fix" else "$n required permissions missing — tap to fix"
         },
@@ -678,7 +658,7 @@ object StringsRepository {
                 manufacturer.contains("samsung", true) ->
                     "For Samsung: Set Battery to Unrestricted and tap the app icon in Recent Apps -> 'Keep open'."
                 else ->
-                    "Enable Accessibility protection and Unrestricted Battery so reminders stay active after closing."
+                    "Set Battery usage to Unrestricted for Yadi Khwa in App Info so background reminders stay active."
             }
         },
         onboardingWelcomeTitle = "Set Up Required Permissions",

@@ -8,31 +8,29 @@ import org.junit.Test
 class PermissionStatusTest {
 
     @Test
-    fun `missing any of the 5 permissions triggers red banner and reports exact count`() {
+    fun `missing any of the 4 verifiable permissions triggers red banner and reports exact count`() {
         val status = PermissionStatus(
             hasOverlay = true,
             hasUsageAccess = false,
             hasNotifications = true,
             isBatteryUnrestricted = false,
-            hasAccessibility = true,
             isHonorOrHuaweiDevice = false
         )
         assertTrue(status.requiresRedPermissionBanner(honorAppLaunchConfirmed = false))
         assertEquals(2, status.missingRequiredCount(honorAppLaunchConfirmed = false))
-        assertFalse(status.allFivePermissionsGranted)
+        assertFalse(status.allFourPermissionsGranted)
     }
 
     @Test
-    fun `non Honor or Huawei device clears red banner once all 5 permissions are granted`() {
+    fun `non Honor or Huawei device clears red banner once all 4 permissions are granted`() {
         val status = PermissionStatus(
             hasOverlay = true,
             hasUsageAccess = true,
             hasNotifications = true,
             isBatteryUnrestricted = true,
-            hasAccessibility = true,
             isHonorOrHuaweiDevice = false
         )
-        assertTrue(status.allFivePermissionsGranted)
+        assertTrue(status.allFourPermissionsGranted)
         assertFalse(status.requiresRedPermissionBanner(honorAppLaunchConfirmed = false))
         assertEquals(0, status.missingRequiredCount(honorAppLaunchConfirmed = false))
     }
@@ -44,10 +42,9 @@ class PermissionStatusTest {
             hasUsageAccess = true,
             hasNotifications = true,
             isBatteryUnrestricted = true,
-            hasAccessibility = true,
             isHonorOrHuaweiDevice = true
         )
-        assertTrue(status.allFivePermissionsGranted)
+        assertTrue(status.allFourPermissionsGranted)
         assertTrue(status.requiresRedPermissionBanner(honorAppLaunchConfirmed = false))
         assertEquals(1, status.missingRequiredCount(honorAppLaunchConfirmed = false))
 

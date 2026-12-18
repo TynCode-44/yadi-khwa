@@ -1,7 +1,6 @@
 package com.yadikhwa.app.util
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.AppOpsManager
 import android.content.ComponentName
@@ -13,26 +12,23 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
-import com.yadikhwa.app.service.ZikrAccessibilityService
 
 data class PermissionStatus(
     val hasOverlay: Boolean,
     val hasUsageAccess: Boolean,
     val hasNotifications: Boolean,
     val isBatteryUnrestricted: Boolean,
-    val hasAccessibility: Boolean = false,
     val isHonorOrHuaweiDevice: Boolean = false
 ) {
     val allCoreGranted: Boolean
         get() = hasOverlay && hasUsageAccess && hasNotifications
 
-    val allFivePermissionsGranted: Boolean
-        get() = hasOverlay && hasUsageAccess && hasNotifications && isBatteryUnrestricted && hasAccessibility
+    val allFourPermissionsGranted: Boolean
+        get() = hasOverlay && hasUsageAccess && hasNotifications && isBatteryUnrestricted
 
     val allRecommendedGranted: Boolean
-        get() = allFivePermissionsGranted
+        get() = allFourPermissionsGranted
 
     fun missingRequiredCount(honorAppLaunchConfirmed: Boolean): Int {
         var missing = 0
@@ -40,7 +36,6 @@ data class PermissionStatus(
         if (!hasUsageAccess) missing++
         if (!hasNotifications) missing++
         if (!isBatteryUnrestricted) missing++
-        if (!hasAccessibility) missing++
         if (isHonorOrHuaweiDevice && !honorAppLaunchConfirmed) missing++
         return missing
     }
@@ -56,46 +51,8 @@ object PermissionHelper {
         hasUsageAccess = hasUsageStatsPermission(context),
         hasNotifications = hasNotificationPermission(context),
         isBatteryUnrestricted = isIgnoringBatteryOptimizations(context),
-        hasAccessibility = isAccessibilityServiceEnabled(context),
         isHonorOrHuaweiDevice = isHonorOrHuawei()
     )
-
-    fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        if (ZikrAccessibilityService.isConnected) return true
-
-        val expectedFull = "${context.packageName}/${ZikrAccessibilityService::class.java.name}"
-        val expectedShort = "${context.packageName}/.service.ZikrAccessibilityService"
-
-        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-        val foundInManager = runCatching {
-            am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                ?.any { info ->
-                    val id = info.id ?: ""
-                    id.equals(expectedFull, ignoreCase = true) ||
-                        id.equals(expectedShort, ignoreCase = true) ||
-                        (info.resolveInfo?.serviceInfo?.packageName == context.packageName &&
-                            info.resolveInfo?.serviceInfo?.name == ZikrAccessibilityService::class.java.name)
-                } == true
-        }.getOrDefault(false)
-        if (foundInManager) return true
-
-        val enabledSetting = runCatching {
-            Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0)
-        }.getOrDefault(0)
-        if (enabledSetting != 1) return false
-
-        val colonSplitter = runCatching {
-            Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            )
-        }.getOrNull() ?: return false
-
-        return colonSplitter.split(':').any { entry ->
-            entry.equals(expectedFull, ignoreCase = true) ||
-                entry.equals(expectedShort, ignoreCase = true)
-        }
-    }
 
     fun hasOverlayPermission(context: Context): Boolean =
         Settings.canDrawOverlays(context)
@@ -181,24 +138,6 @@ object PermissionHelper {
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.parse("package:${context.packageName}")
     ).withNewTaskIfNeeded(context)
-
-    fun createAccessibilitySettingsIntent(context: Context): Intent = Intent(
-        Settings.ACTION_ACCESSIBILITY_SETTINGS
-    ).withNewTaskIfNeeded(context)
-
-    fun openAccessibilitySettings(context: Context) {
-        runCatching {
-            context.startActivity(createAccessibilitySettingsIntent(context))
-        }.onFailure {
-            runCatching { context.startActivity(createAppDetailsIntent(context)) }
-        }
-    }
-
-    fun openAppDetailsSettings(context: Context) {
-        runCatching {
-            context.startActivity(createAppDetailsIntent(context))
-        }
-    }
 
     fun openOverlaySettings(context: Context) {
         runCatching {

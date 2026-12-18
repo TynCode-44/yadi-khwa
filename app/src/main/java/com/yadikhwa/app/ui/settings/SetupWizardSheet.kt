@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -116,46 +115,6 @@ fun SetupWizardSheet(
                         .clickable(onClick = onDismiss)
                 )
             }
-
-            PermissionStepRow(
-                title = strings.permAccessibilityTitle,
-                description = strings.permAccessibilityDesc,
-                icon = Icons.Rounded.Shield,
-                isGranted = permissionStatus.hasAccessibility,
-                onGrant = { PermissionHelper.openAccessibilitySettings(context) },
-                extraContent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionStatus.hasAccessibility) {
-                    {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = strings.restrictedSettingsHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CopperDeep
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { PermissionHelper.openAppDetailsSettings(context) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, BorderCopperSoft),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = OnCopper,
-                                contentColor = CopperDeep
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = strings.openAppInfoBtn,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                } else null
-            )
 
             PermissionStepRow(
                 title = strings.permOverlayTitle,

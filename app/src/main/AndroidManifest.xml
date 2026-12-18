@@ -69,21 +69,6 @@
         </service>
 
         <service
-            android:name=".service.ZikrAccessibilityService"
-            android:enabled="true"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:stopWithTask="false">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/zikr_accessibility_service" />
-        </service>
-
-        <service
             android:name=".service.KeepAliveWatcherService"
             android:enabled="true"
             android:exported="false"

@@ -1,6 +1,5 @@
 package com.yadikhwa.app.service
 
-import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.display.DisplayManager
@@ -29,12 +28,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Unified, single-instance detection and reminder presentation engine shared by BOTH
- * ZikrAccessibilityService (system-bound, survives closing app from Recents) and
- * ZikrForegroundService (ongoing notification controls + UsageStats fallback).
+ * Play-Store-safe detection and reminder presentation engine hosted by ZikrForegroundService.
  *
- * Centralizing this engine guarantees zero duplicate reminders when both services are active,
- * while keeping reminders working seamlessly if the UI task or FGS is closed.
+ * - Unlock detection: dynamic ScreenUnlockReceiver (ACTION_USER_PRESENT, ACTION_SCREEN_ON,
+ *   ACTION_SCREEN_OFF) backed by DisplayManager.DisplayListener.
+ * - Foreground app detection: UsageStatsManager.queryEvents() strictly while the screen is
+ *   interactive and unlocked, cancelling all polling immediately on ACTION_SCREEN_OFF.
  */
 class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
 
@@ -73,7 +72,6 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
 
     private val lifecycleLock = Any()
     private var attachedForegroundService: ZikrForegroundService? = null
-    private var attachedAccessibilityService: AccessibilityService? = null
     private var listenersRegistered = false
     private var settingsCollectorJob: Job? = null
     private var pollingJob: Job? = null
@@ -98,9 +96,6 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
 
     private var lastObservedEveryN: Int = -1
 
-    val isAccessibilityActive: Boolean
-        get() = synchronized(lifecycleLock) { attachedAccessibilityService != null }
-
     fun attachForegroundService(
         service: ZikrForegroundService,
         onSettingsChanged: (UserSettings) -> Unit
@@ -121,72 +116,14 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
             if (attachedForegroundService === service) {
                 attachedForegroundService = null
             }
-            stopRuntimeIfNoHostsLocked()
+            stopRuntimeIfNoHostLocked()
         }
-    }
-
-    fun attachAccessibilityService(service: AccessibilityService) {
-        app.container.bannerController.attachAccessibilityService(service)
-        synchronized(lifecycleLock) {
-            attachedAccessibilityService = service
-            ensureRuntimeActiveLocked()
-        }
-        runtimeScope.launch {
-            ensureSettingsLoadedIfNeeded()
-            reconcileEngineState()
-            if (currentSettings.onboardingCompleted && !currentSettings.servicePaused) {
-                ZikrForegroundService.syncOrStart(app)
-            }
-        }
-    }
-
-    fun detachAccessibilityService(service: AccessibilityService) {
-        app.container.bannerController.attachAccessibilityService(null)
-        synchronized(lifecycleLock) {
-            if (attachedAccessibilityService === service) {
-                attachedAccessibilityService = null
-            }
-            stopRuntimeIfNoHostsLocked()
-        }
-        reconcileEngineState()
     }
 
     fun requestHealthSync() {
         runtimeScope.launch {
             ensureSettingsLoadedIfNeeded()
             reconcileEngineState()
-        }
-    }
-
-    fun onAccessibilityWindowChanged(packageName: String?, className: String?) {
-        if (packageName.isNullOrBlank()) return
-        runtimeScope.launch {
-            ensureSettingsLoadedIfNeeded()
-            val settings = currentSettings
-            if (settings.servicePaused || !powerManager.isInteractive || isEffectivelyLocked()) {
-                return@launch
-            }
-
-            // Ensure state machine knows we are in active session even if Accessibility serves as app detector
-            stateMachine.resolveState(
-                isPaused = false,
-                isScreenInteractive = true,
-                isKeyguardLocked = false,
-                appOpenEnabled = settings.appOpenEnabled,
-                hasUsageAccess = true
-            )
-
-            if (!settings.appOpenEnabled) return@launch
-
-            val nowMs = System.currentTimeMillis()
-            val newlyOpenedPkg = appUsageDetector.onRealtimeWindowPackageObserved(
-                packageName = packageName,
-                className = className,
-                nowMs = nowMs,
-                userExcludedPackages = settings.excludedPackages
-            ) ?: return@launch
-
-            handleDetectedAppOpen(newlyOpenedPkg)
         }
     }
 
@@ -308,8 +245,8 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
         }
     }
 
-    private fun stopRuntimeIfNoHostsLocked() {
-        if (attachedForegroundService != null || attachedAccessibilityService != null) {
+    private fun stopRuntimeIfNoHostLocked() {
+        if (attachedForegroundService != null) {
             return
         }
         stopPollingLoop()
@@ -413,21 +350,16 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
             ensureSettingsLoadedIfNeeded()
 
             val settings = currentSettings
-            val hasAppDetection = isAccessibilityActive || PermissionHelper.hasUsageStatsPermission(app)
+            val hasUsage = PermissionHelper.hasUsageStatsPermission(app)
             val decision = stateMachine.onDeviceUnlocked(
                 isPaused = settings.servicePaused,
                 unlockEnabled = settings.unlockEnabled,
                 appOpenEnabled = settings.appOpenEnabled,
-                hasUsageAccess = hasAppDetection
+                hasUsageAccess = hasUsage
             )
 
             appUsageDetector.resetSessionWindow(System.currentTimeMillis())
             reconcileEngineState()
-
-            // If Accessibility woke us up while ZikrForegroundService wasn't running, heal it now
-            if (isAccessibilityActive && settings.onboardingCompleted && !settings.servicePaused && !ZikrForegroundService.isRunning) {
-                ZikrForegroundService.syncOrStart(app)
-            }
 
             if (delayBeforeShowMs > 0L) {
                 delay(delayBeforeShowMs)
@@ -461,9 +393,7 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
 
     private fun reconcileEngineState() {
         if (!settingsLoaded) return
-        val hasHost = synchronized(lifecycleLock) {
-            attachedForegroundService != null || attachedAccessibilityService != null
-        }
+        val hasHost = synchronized(lifecycleLock) { attachedForegroundService != null }
         if (!hasHost) {
             stopPollingLoop()
             return
@@ -473,24 +403,18 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
         val isInteractive = powerManager.isInteractive
         val isLocked = isEffectivelyLocked()
         val hasUsageStats = PermissionHelper.hasUsageStatsPermission(app)
-        val a11yActive = isAccessibilityActive
 
         val newState = stateMachine.resolveState(
             isPaused = settings.servicePaused,
             isScreenInteractive = isInteractive,
             isKeyguardLocked = isLocked,
             appOpenEnabled = settings.appOpenEnabled,
-            hasUsageAccess = a11yActive || hasUsageStats
+            hasUsageAccess = hasUsageStats
         )
 
         when (newState) {
             DetectionState.ACTIVE_POLLING -> {
-                // When ZikrAccessibilityService is active, app launches arrive via 0%-CPU
-                // event-driven TYPE_WINDOW_STATE_CHANGED callbacks! Only run UsageStats polling
-                // if Accessibility isn't active (or keep polling stopped for 0% CPU overhead).
-                if (a11yActive) {
-                    stopPollingLoop()
-                } else if (hasUsageStats) {
+                if (hasUsageStats) {
                     ensurePollingLoopRunning()
                 } else {
                     stopPollingLoop()
@@ -504,7 +428,7 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
     }
 
     private fun ensurePollingLoopRunning() {
-        if (!settingsLoaded || isAccessibilityActive) return
+        if (!settingsLoaded) return
         val existing = pollingJob
         if (existing?.isActive == true) {
             val lastBeat = lastPollHeartbeatElapsedMs
@@ -523,7 +447,6 @@ class ZikrDetectionRuntime(private val app: YadiKhwaApp) {
                 lastPollHeartbeatElapsedMs = SystemClock.elapsedRealtime()
                 val settings = currentSettings
                 if (!settingsLoaded ||
-                    isAccessibilityActive ||
                     settings.servicePaused ||
                     !powerManager.isInteractive ||
                     !settings.appOpenEnabled ||

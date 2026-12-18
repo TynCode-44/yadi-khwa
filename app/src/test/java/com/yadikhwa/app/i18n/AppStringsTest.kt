@@ -28,11 +28,6 @@ class AppStringsTest {
             assertTrue("${lang.name} notifRecoveryBody blank", s.notifRecoveryBody.isNotBlank())
             assertTrue("${lang.name} batteryRequiredTitle blank", s.batteryRequiredTitle.isNotBlank())
             assertTrue("${lang.name} batteryRequiredSubtitle blank", s.batteryRequiredSubtitle.isNotBlank())
-            assertTrue("${lang.name} permAccessibilityTitle blank", s.permAccessibilityTitle.isNotBlank())
-            assertTrue("${lang.name} permAccessibilityDesc blank", s.permAccessibilityDesc.isNotBlank())
-            assertTrue("${lang.name} restrictedSettingsHint blank", s.restrictedSettingsHint.isNotBlank())
-            assertTrue("${lang.name} openAppInfoBtn blank", s.openAppInfoBtn.isNotBlank())
-            assertTrue("${lang.name} onboardingAccessibilitySteps blank", s.onboardingAccessibilitySteps.isNotBlank())
             assertTrue("${lang.name} missingPermsBannerTitle(1) blank", s.missingPermsBannerTitle(1).isNotBlank())
             assertTrue("${lang.name} missingPermsBannerTitle(3) blank", s.missingPermsBannerTitle(3).contains("3"))
             assertTrue("${lang.name} missingPermsBannerSubtitle blank", s.missingPermsBannerSubtitle.isNotBlank())
@@ -52,11 +47,6 @@ class AppStringsTest {
                 assertTrue("${lang.name} onboardingOemSteps($maker)", s.onboardingOemSteps(maker).isNotBlank())
             }
         }
-
-        assertEquals(
-            "بۆی دوای داخستنی بەرنامەکە لەکار نەوەستێت",
-            StringsRepository.forLanguage(AppLanguage.KURDISH_SORANI).permAccessibilityDesc
-        )
     }
 
     @Test

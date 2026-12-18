@@ -290,12 +290,12 @@ class ZikrForegroundService : Service() {
                 return true
             }
             val started = startSafely(context, ACTION_START_OR_SYNC)
-            if (started || ZikrAccessibilityService.isConnected) {
+            if (started) {
                 NotificationHelper.cancelStoppedRecoveryNotification(context)
             } else if (!isRunning) {
                 NotificationHelper.showStoppedRecoveryNotification(context, language)
             }
-            return started || ZikrAccessibilityService.isConnected
+            return started
         }
 
         fun startSafely(
@@ -307,19 +307,6 @@ class ZikrForegroundService : Service() {
             if (running != null && isRunning && action == ACTION_START_OR_SYNC && extraZikrId == null) {
                 running.performHealthSync()
                 return true
-            }
-
-            // If AccessibilityService is active and user tapped test/preview while FGS was stopped,
-            // execute directly on the live runtime AND try bringing FGS back.
-            val app = context.applicationContext as? YadiKhwaApp
-            if ((running == null || !isRunning) && ZikrAccessibilityService.isConnected && app != null) {
-                when (action) {
-                    ACTION_TEST_NOW -> app.container.detectionRuntime.triggerManualTestNow()
-                    ACTION_PREVIEW_BANNER -> app.container.detectionRuntime.previewBannerStyle()
-                    ACTION_PREVIEW_ZIKR -> if (!extraZikrId.isNullOrBlank()) {
-                        app.container.detectionRuntime.previewSpecificZikrAudio(extraZikrId)
-                    }
-                }
             }
 
             val intent = Intent(context, ZikrForegroundService::class.java).apply {

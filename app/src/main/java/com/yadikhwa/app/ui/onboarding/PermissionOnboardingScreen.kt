@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -104,11 +103,10 @@ private data class OnboardingStepSpec(
     val isGranted: Boolean,
     val agreementLabel: String,
     val buttonLabel: String,
-    val openSettings: () -> Unit,
-    val showRestrictedAppInfoHelper: Boolean = false
+    val openSettings: () -> Unit
 )
 
-private const val TOTAL_STEPS = 6
+private const val TOTAL_STEPS = 5
 
 @Composable
 fun PermissionOnboardingScreen(
@@ -124,8 +122,8 @@ fun PermissionOnboardingScreen(
 
     var hasChosenLanguage by remember { mutableStateOf(false) }
     var currentStep by remember { mutableIntStateOf(0) }
-    val openedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
-    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false, false) }
+    val openedSteps = remember { mutableStateListOf(false, false, false, false, false) }
+    val checkedSteps = remember { mutableStateListOf(false, false, false, false, false) }
     var showTapFirstHint by remember { mutableStateOf(false) }
 
     if (!hasChosenLanguage) {
@@ -197,18 +195,6 @@ fun PermissionOnboardingScreen(
             agreementLabel = strings.onboardingCheckAgree,
             buttonLabel = strings.onboardingOpenSettingsBtn,
             openSettings = { PermissionHelper.openBatteryOptimizationSettings(context) }
-        ),
-        OnboardingStepSpec(
-            title = strings.permAccessibilityTitle,
-            description = strings.permAccessibilityDesc,
-            stepsGuide = strings.onboardingAccessibilitySteps,
-            icon = Icons.Rounded.Shield,
-            hasSystemStatusCheck = true,
-            isGranted = permissionStatus.hasAccessibility,
-            agreementLabel = strings.onboardingCheckAgree,
-            buttonLabel = strings.onboardingOpenSettingsBtn,
-            openSettings = { PermissionHelper.openAccessibilitySettings(context) },
-            showRestrictedAppInfoHelper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionStatus.hasAccessibility
         ),
         OnboardingStepSpec(
             title = strings.onboardingOemTitle,
@@ -399,37 +385,6 @@ fun PermissionOnboardingScreen(
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
-
-                    if (step.showRestrictedAppInfoHelper) {
-                        OutlinedButton(
-                            onClick = {
-                                openedSteps[currentStep] = true
-                                PermissionHelper.openAppDetailsSettings(context)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, BorderCopperSoft),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = OnCopper,
-                                contentColor = CopperDeep
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = strings.openAppInfoBtn,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
 
                     // Open direct system / OEM settings button
                     Button(
